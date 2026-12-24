@@ -35,3 +35,23 @@ New season: download the new PoB release, re-clone `vendor/` at the matching tag
 
 The calculation engine is [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2),
 MIT licensed, © David Gowor and contributors. It's used unmodified from `vendor/`.
+
+## Browser version (`browser/`)
+
+The same analysis as a static web page: paste a PoB build code, get the dashboard. Everything runs in the
+visitor's browser (nothing is uploaded): PoB's engine as WebAssembly in Web Workers, the companion's Python
+unchanged in [Pyodide](https://pyodide.org).
+
+```bash
+source ~/Applications/emsdk/emsdk_env.sh      # Emscripten, once per shell
+browser/build_site.sh                         # -> browser/site/ (about 5 MB)
+python3 -m http.server -d browser/site 8770   # open http://localhost:8770
+```
+
+- **Lua:** PoB uses LuaJIT's new syntax. `build.sh` builds pob-web's patched Lua 5.2 (MIT) plus
+  `lparser.patch` (`continue`, `const`, `|a| -> expr`); `compat.lua` rewrites `?.` as files load. PoB's
+  files are never edited. After a PoB update, check for newly used syntax and rerun `browser/tests/`.
+- **Files:** `pack.py` bundles PoB's code and data (newest passive tree, no pictures) into `engine.pack.gz`.
+- **Speed:** about 4 minutes for the Witch build with one worker (first results after about 1 minute);
+  each engine run peaks near 1.5 GB, so two workers run at once only when the browser reports 8 GB+ of
+  memory (`?workers=2` forces it). Results match the laptop tool.

@@ -50,21 +50,32 @@ def toughness_gain(base, new):
     return max(gains) * 100 if gains else 0.0
 
 
-def analyse(xml):
+def plan(xml, base):
+    """The what-if builds to measure, given the build's own engine result.
+    Returns (state for finish(), list of build XMLs for the engine)."""
     season = json.loads((HERE / "season.json").read_text())
     root = ET.fromstring(xml)
     is_minion = root.find(".//MinionStat") is not None
-
-    # Recalculate the base too, so before/after come from the same engine run
-    base_p = engine.calculate([xml])[0]["player"]
-    cands = candidates(base_p, is_minion, season["upgrade_rolls"], season["resist_cap"])
+    cands = candidates(base["player"], is_minion, season["upgrade_rolls"], season["resist_cap"])
     # Same tests again at the endgame resist penalty, to see what still matters later
     end_xml = engine.with_config(xml, "resistancePenalty", season["endgame_resist_penalty"])
     now_jobs = [xml] + [engine.with_custom_mods(xml, mods) for _, _, mods in cands]
     end_jobs = [end_xml] + [engine.with_custom_mods(end_xml, mods) for _, _, mods in cands]
-    results = engine.calculate(now_jobs + end_jobs)
-    base, variants = results[0], results[1:len(now_jobs)]
-    end_base, end_variants = results[len(now_jobs)], results[len(now_jobs) + 1:]
+    state = {"cands": cands, "now": len(now_jobs), "is_minion": is_minion, "season": season}
+    return state, now_jobs + end_jobs
+
+
+def analyse(xml):
+    # Recalculate the base too, so before/after come from the same engine run
+    state, jobs = plan(xml, engine.calculate([xml])[0])
+    return finish(state, engine.calculate(jobs))
+
+
+def finish(state, results):
+    """Rank the upgrades from the engine results of plan()'s builds."""
+    cands, n, is_minion, season = state["cands"], state["now"], state["is_minion"], state["season"]
+    base, variants = results[0], results[1:n]
+    end_base, end_variants = results[n], results[n + 1:]
 
     ranked = []
     for (cat, label, _), r, er in zip(cands, variants, end_variants):

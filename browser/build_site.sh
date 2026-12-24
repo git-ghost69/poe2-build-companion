@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Assemble the browser version into browser/site/ (a static site: any web server or GitHub Pages).
+# Needs Emscripten: source ~/Applications/emsdk/emsdk_env.sh
+# Test locally: python3 -m http.server -d browser/site 8770   then open http://localhost:8770
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$HERE")"
+SITE="$HERE/site"
+"$HERE/build.sh" web
+rm -rf "$SITE"; mkdir -p "$SITE/py/engine"
+cp "$HERE/.build/web/lua.js" "$HERE/.build/web/lua.wasm" "$SITE/"
+cp "$HERE/web/index.html" "$HERE/web/app.js" "$HERE/web/worker.js" "$SITE/"
+python3 "$HERE/pack.py" "$SITE/engine.pack.gz"
+# The companion's own Python, unchanged, plus the page's glue
+PY=(dashboard.py pob_decode.py priorities.py items_report.py tree_report.py gems_report.py crafting.py summary.py season.json)
+for f in "${PY[@]}"; do cp "$ROOT/$f" "$SITE/py/$f"; done
+cp "$ROOT/engine/__init__.py" "$SITE/py/engine/__init__.py"
+cp "$HERE/web/glue.py" "$SITE/py/glue.py"
+python3 -c "import json,sys; print(json.dumps(sys.argv[1:]))" "${PY[@]}" engine/__init__.py glue.py > "$SITE/py/files.json"
+du -sh "$SITE"

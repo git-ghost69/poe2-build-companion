@@ -2,3 +2,4 @@ vendor/
 __pycache__/
 builds/
 browser/.build/
+browser/site/

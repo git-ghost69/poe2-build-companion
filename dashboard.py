@@ -35,20 +35,29 @@ def analyse_all(xml, on_partial=None):
     with ThreadPoolExecutor(2) as pool:
         pr = pool.submit(priorities.analyse, xml)
         part = pool.submit(engine.full_report, xml, "items")
-        pr, data = pr.result(), part.result()
-    items = items_report.analyse(xml, data)
-    raw = {i["slot"]: i for i in data["items"]}
-    for it in items:
-        it["rule"] = items_report.upgrade_rule(it, pr)
-        it["craft"] = crafting.advise(it, raw.get(it["slot"], {}), data["base"])
-    result = {"priorities": pr, "items": items}
+        result = finish_items(xml, pr.result(), part.result())
     if on_partial:
         on_partial(result)
     with ThreadPoolExecutor(2) as pool:  # ~0.8 GB each; phase one has finished, so memory is free again
         tree = pool.submit(engine.full_report, xml, "tree")
         gems = pool.submit(engine.full_report, xml, "gems")
-        result["tree"] = tree_report.analyse(xml, tree.result())
-        result["gems"] = gems_report.analyse(xml, gems.result())
+        return finish_rest(result, xml, tree.result(), gems.result())
+
+
+def finish_items(xml, pr, data):
+    """Items, upgrade rules and crafting, from the priorities and the engine's 'items' report."""
+    items = items_report.analyse(xml, data)
+    raw = {i["slot"]: i for i in data["items"]}
+    for it in items:
+        it["rule"] = items_report.upgrade_rule(it, pr)
+        it["craft"] = crafting.advise(it, raw.get(it["slot"], {}), data["base"])
+    return {"priorities": pr, "items": items}
+
+
+def finish_rest(result, xml, tree_data, gems_data):
+    """Adds the passive tree and gem advice from the engine's 'tree' and 'gems' reports."""
+    result["tree"] = tree_report.analyse(xml, tree_data)
+    result["gems"] = gems_report.analyse(xml, gems_data)
     return result
 
 

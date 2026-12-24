@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoE2 Build Companion</title>
+<style>
+  :root { --bg:#111214; --surface:#191919; --line:#2a2b2e; --ink:#efefef; --ink2:#9c9c9c; --accent:#3d8bfd; --critical:#dc3c3d; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f4f5; --surface:#fff; --line:#e3e3e6; --ink:#191919; --ink2:#666; } }
+  * { box-sizing: border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif }
+  header { max-width:1200px; margin:0 auto; padding:16px 24px 12px }
+  h1 { font-size:20px; margin:0 0 4px }
+  .muted { color:var(--ink2); font-size:13px }
+  textarea { width:100%; height:64px; margin-top:10px; padding:8px; resize:vertical; background:var(--surface);
+    color:var(--ink); border:1px solid var(--line); border-radius:8px; font:12px/1.4 ui-monospace, monospace }
+  .row { display:flex; gap:12px; align-items:center; margin-top:8px; flex-wrap:wrap }
+  button { padding:8px 18px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:15px; cursor:pointer }
+  button:disabled { opacity:.5; cursor:default }
+  #status { font-size:14px; color:var(--ink2); white-space:pre-wrap }
+  #status.error { color:var(--critical) }
+  iframe { display:block; width:100%; height:calc(100vh - 40px); border:0; border-top:1px solid var(--line) }
+  footer { max-width:1200px; margin:0 auto; padding:8px 24px 24px }
+</style>
+</head>
+<body>
+<header>
+  <h1>PoE2 Build Companion</h1>
+  <div class="muted">Paste a Path of Building build code to see what's working, what isn't, and what to change next.
+    Your build is measured in your browser: it isn't uploaded anywhere.</div>
+  <textarea id="code" placeholder="In Path of Building: Import/Export Build → Generate → Copy, then paste here" spellcheck="false"></textarea>
+  <div class="row"><button id="go" disabled>Analyse</button><span id="status"></span></div>
+</header>
+<iframe id="result" title="Build dashboard" hidden></iframe>
+<footer class="muted">Calculations by <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2">Path of Building</a> (MIT).
+  Not affiliated with or endorsed by Grinding Gear Games.</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -121,4 +121,4 @@ package.searchers[2] = function(name)  -- require() goes through the same rewrit
 end
 local script = table.remove(arg, 1)
 arg[0] = script
-dofile(script)
+assert(loadfile(script))(table.unpack(arg))  -- the script gets its arguments as ... too
