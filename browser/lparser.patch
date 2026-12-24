@@ -1,0 +1,153 @@
+--- a/lparser.c
++++ b/lparser.c
+@@ -934,6 +934,48 @@
+ }
+ 
+ 
++static void shortfunc (LexState *ls, expdesc *e, int line) {
++  /* LuaJIT 3.0 short function: '|' [params] '|' '->' expr
++  ** (same as 'function(params) return expr end') */
++  FuncState new_fs;
++  BlockCnt bl;
++  expdesc r;
++  int nparams = 0;
++  new_fs.f = addprototype(ls);
++  new_fs.f->linedefined = line;
++  open_func(ls, &new_fs, &bl);
++  luaX_next(ls);  /* skip '|' */
++  new_fs.f->is_vararg = 0;
++  if (ls->t.token != '|') {
++    do {
++      if (ls->t.token == TK_DOTS) {
++        luaX_next(ls);
++        new_fs.f->is_vararg = 1;
++        break;
++      }
++      new_localvar(ls, str_checkname(ls));
++      nparams++;
++    } while (testnext(ls, ','));
++  }
++  adjustlocalvars(ls, nparams);
++  new_fs.f->numparams = cast_byte(new_fs.nactvar);
++  luaK_reserveregs(&new_fs, new_fs.nactvar);
++  checknext(ls, '|');
++  checknext(ls, '-');
++  checknext(ls, '>');
++  expr(ls, &r);
++  if (hasmultret(r.k)) {
++    luaK_setmultret(&new_fs, &r);
++    luaK_ret(&new_fs, new_fs.nactvar, LUA_MULTRET);
++  }
++  else
++    luaK_ret(&new_fs, luaK_exp2anyreg(&new_fs, &r), 1);
++  new_fs.f->lastlinedefined = ls->linenumber;
++  codeclosure(ls, e);
++  close_func(ls);
++}
++
++
+ static void simpleexp (LexState *ls, expdesc *v) {
+   /* simpleexp -> NUMBER | STRING | NIL | TRUE | FALSE | ... |
+                   constructor | FUNCTION body | suffixedexp */
+@@ -975,6 +1017,10 @@
+       body(ls, v, 0, ls->linenumber);
+       return;
+     }
++    case '|': {  /* LuaJIT 3.0 short function */
++      shortfunc(ls, v, ls->linenumber);
++      return;
++    }
+     default: {
+       suffixedexp(ls, v);
+       return;
+@@ -1230,6 +1276,50 @@
+ }
+ 
+ 
++/*
++** PoB's LuaJIT 'continue': a goto to a hidden label that every loop body
++** gets at its end (like 'break', which jumps past the loop).
++*/
++#define CONTINUE_LABEL "(continue)"
++
++static void continuestat (LexState *ls, int line) {
++  int g;
++  luaX_next(ls);  /* skip 'continue' */
++  g = newlabelentry(ls, &ls->dyd->gt, luaS_new(ls->L, CONTINUE_LABEL),
++                    line, luaK_jump(ls->fs));
++  findlabel(ls, g);
++}
++
++
++static void continuelabel (LexState *ls) {
++  FuncState *fs = ls->fs;
++  Labellist *ll = &ls->dyd->label;
++  int pc = luaK_getlabel(fs);
++  int l = newlabelentry(ls, ll, luaS_new(ls->L, CONTINUE_LABEL),
++                        ls->linenumber, pc);
++  ll->arr[l].nactvar = fs->bl->nactvar;  /* body locals are out of scope */
++  findgotos(ls, &ll->arr[l]);
++}
++
++
++/* 'continue' on its own as a statement (it stays a plain name elsewhere) */
++static int iscontinue (LexState *ls) {
++  int next;
++  if (ls->t.token != TK_NAME || strcmp(getstr(ls->t.seminfo.ts), "continue") != 0)
++    return 0;
++  next = luaX_lookahead(ls);
++  return !(next == '=' || next == ',' || next == '.' || next == '[' ||
++           next == '(' || next == ':' || next == '{' || next == TK_STRING);
++}
++
++
++/* 'const' followed by a name starts a declaration (it stays a plain name elsewhere) */
++static int isconst (LexState *ls) {
++  return ls->t.token == TK_NAME && strcmp(getstr(ls->t.seminfo.ts), "const") == 0 &&
++         luaX_lookahead(ls) == TK_NAME;
++}
++
++
+ static void whilestat (LexState *ls, int line) {
+   /* whilestat -> WHILE cond DO block END */
+   FuncState *fs = ls->fs;
+@@ -1242,6 +1332,7 @@
+   enterblock(fs, &bl, 1);
+   checknext(ls, TK_DO);
+   block(ls);
++  continuelabel(ls);
+   luaK_jumpto(fs, whileinit);
+   check_match(ls, TK_END, TK_WHILE, line);
+   leaveblock(fs);
+@@ -1259,6 +1350,7 @@
+   enterblock(fs, &bl2, 0);  /* scope block */
+   luaX_next(ls);  /* skip REPEAT */
+   statlist(ls);
++  continuelabel(ls);
+   check_match(ls, TK_UNTIL, TK_REPEAT, line);
+   condexit = cond(ls);  /* read condition (inside scope block) */
+   if (bl2.upval)  /* upvalues? */
+@@ -1292,6 +1384,7 @@
+   adjustlocalvars(ls, nvars);
+   luaK_reserveregs(fs, nvars);
+   block(ls);
++  continuelabel(ls);
+   leaveblock(fs);  /* end of scope for declared variables */
+   luaK_patchtohere(fs, prep);
+   if (isnum)  /* numeric for? */
+@@ -1616,6 +1709,15 @@
+       break;
+     }
+     default: {  /* stat -> func | assignment */
++      if (iscontinue(ls)) {
++        continuestat(ls, line);
++        break;
++      }
++      if (isconst(ls)) {  /* LuaJIT 3.0 'const NAME = ...': parsed as 'local' */
++        luaX_next(ls);
++        localstat(ls);
++        break;
++      }
+       exprstat(ls);
+       break;
+     }
