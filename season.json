@@ -2,6 +2,8 @@
   "_note": "Per-season numbers. Update this file each new league/patch instead of changing the code.",
   "season": "current league — set the patch name here",
   "resist_cap": 75,
+  "_penalty_note": "From PoB's config options: Act 1 0%, -10% per act, Endgame -60%",
+  "endgame_resist_penalty": -60,
   "chaos_resist_target": 0,
   "_life_note": "rough rule-of-thumb minimum life+ES by level, tune as you learn",
   "life_by_level": [[30, 700], [50, 1200], [70, 2200], [90, 3500]],

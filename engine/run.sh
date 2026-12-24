@@ -7,4 +7,5 @@ ARGS=(); for a in "$@"; do ARGS+=("$(realpath "$a")"); done
 eval "$(luarocks --local --lua-version=5.1 path)"
 export LUA_PATH="$POB/runtime/lua/?.lua;$POB/runtime/lua/?/init.lua;${LUA_PATH:-;}"
 cd "$POB/src"
-exec "$HOME/.local/bin/luajit" "$HERE/calc.lua" "${ARGS[@]}"
+SCRIPT="${ENGINE_SCRIPT:-calc.lua}"
+exec "$HOME/.local/bin/luajit" "$HERE/$SCRIPT" "${ARGS[@]}"

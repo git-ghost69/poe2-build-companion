@@ -6,19 +6,38 @@ Usage:
   python3 dashboard.py builds/mybuild.txt --open   # ...and opens it in the browser
 """
 import json
-import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from html import escape
 from pathlib import Path
 
+from concurrent.futures import ThreadPoolExecutor
+
 import engine
+import items_report
+import priorities
+import summary
 from pob_decode import HERE, checks, fmt, load_xml, parse_item, stats
-from priorities import analyse
 
 DEF_WORDS = ("maximum Life", "maximum Energy Shield", "Resistance", "all Elemental")
 ARMOUR_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt")
+
+
+def analyse_all(xml):
+    """Run upgrade priorities and the item report in PoB's engine, side by side (~20 s)."""
+    with ThreadPoolExecutor(2) as pool:
+        pr = pool.submit(priorities.analyse, xml)
+        items = pool.submit(items_report.analyse, xml)
+        return {"priorities": pr.result(), "items": items.result()}
+
+
+MOD_LABELS = {  # label -> (text shown, chip style)
+    "works": ("helps", "good"), "minor": ("small help", "neutral"), "no effect": ("does nothing", "warning"),
+    "hurts": ("hurts", "critical"), "utility": ("utility, not measured", "neutral"),
+    "surplus": ("spare spirit", "neutral"), "other skill": ("helps another skill", "neutral"),
+}
+VERDICTS = {"keep": ("Keep", "good", "✓"), "fix": ("Fix", "warning", "!"), "replace": ("Replace", "critical", "✕")}
 
 
 def compact(n):
@@ -70,10 +89,6 @@ def priorities_html(pr):
     """Upgrade priorities section (from priorities.analyse)."""
     if pr is None:
         return ""
-    if isinstance(pr, str):  # status message, e.g. still calculating
-        return f'<h2>UPGRADE PRIORITIES</h2><div class="panel muted">{escape(pr)}</div>'
-    acts = "".join(f"<li>{escape(a)}</li>" for a in pr["actions"]) or "<li>No weak gear slots found.</li>"
-
     top = max([r["gain"] for r in pr["defence"] + pr["offence"]] + [1])  # one scale for both panels
 
     def bars(rows):
@@ -81,17 +96,43 @@ def priorities_html(pr):
             f'<div class="meter-row" title="{escape(r["detail"])}" tabindex="0">'
             f'<div class="m-name wide-name">{escape(r["label"])}</div>'
             f'<div class="m-track"><div class="m-fill accent" style="width:{max(r["gain"], 0) / top * 100:.1f}%"></div></div>'
-            f'<div class="m-fig">+{r["gain"]:.1f}% {escape(r["what"])}</div></div>' for r in rows)
+            f'<div class="m-fig">+{r["gain"]:.1f}% {escape(r["what"])}'
+            f'<div class="muted small">endgame: +{r["endgame_gain"]:.1f}%</div></div></div>' for r in rows)
 
-    return (f'<h2>UPGRADE PRIORITIES</h2><div class="panel"><b>Do these first</b><ol class="acts">{acts}</ol></div>'
-            f'<div class="two"><div class="panel"><b>Survive</b> <span class="muted small">one good roll each, measured in PoB</span>'
+    return (f'<div class="two"><div class="panel"><b>Survive</b> <span class="muted small">one good roll each, measured in PoB</span>'
             f'{bars(pr["defence"])}</div>'
             f'<div class="panel"><b>Damage</b> <span class="muted small">one good roll each, measured in PoB</span>'
             f'{bars(pr["offence"])}</div></div>'
-            f'<div class="legend">"Tougher" = biggest hit you can survive, for the damage type it helps most. Hover a row for exact numbers.</div>')
+            f'<div class="legend">"Tougher" = biggest hit you can survive, for the damage type it helps most. "Endgame" = same test at the endgame resist penalty. Hover a row for exact numbers.</div>')
 
 
-def build_page(xml, live_note="", priorities=None):
+def item_cards(items):
+    cards = []
+    for it in items:
+        word, style, icon = VERDICTS[it["verdict"]]
+        mods = "".join(
+            f'<li><span class="chip {MOD_LABELS[m["label"]][1]}">{MOD_LABELS[m["label"]][0]}</span> {escape(m["text"])}'
+            + (f' <span class="muted small">{m["affix"]}</span>' if m["affix"] else "") + "</li>"
+            for m in it["mods"])
+        lose = ""
+        if it["verdict"] == "replace" and it["would_lose"]:
+            lose = ('<div class="small lose"><b>If you replace it, you lose:</b> '
+                    + escape("; ".join(it["would_lose"])) + "</div>")
+        opens = ""
+        if it["rarity"] == "Rare" and (it["open_prefixes"] or it["open_suffixes"]):
+            opens = (f'<div class="small muted">Open slots: {it["open_prefixes"]} prefix, '
+                     f'{it["open_suffixes"]} suffix (room to add a mod)</div>')
+        cards.append(
+            f'<div class="card"><div class="c-head"><span class="slot">{escape(it["slot"])}</span>'
+            f'<span class="verdict {style}"><span class="badge {style}">{icon}</span> {word}</span></div>'
+            f'<b>{escape(it["name"])}</b> <span class="muted small">{escape(it["rarity"])}</span>'
+            f'<div class="small">{escape(it["why"][0].upper() + it["why"][1:])}.</div>'
+            f'<div class="small muted">Without it: −{max(it["defence"], 0):.1f}% toughness, '
+            f'−{max(it["damage"], 0):.1f}% damage</div>{opens}<ul class="mods">{mods}</ul>{lose}</div>')
+    return "".join(cards)
+
+
+def build_page(xml, live_note="", analysis=None):
     root = ET.fromstring(xml)
     season = json.loads((HERE / "season.json").read_text())
     b = root.find("Build").attrib
@@ -166,12 +207,37 @@ def build_page(xml, live_note="", priorities=None):
             f'<span class="rarity r-{rarity.lower()}">{escape(rarity)}</span></div>'
             f'<b>{escape(name)}</b><div class="muted small">{base_txt}</div>{note}<ul class="mods">{mod_li}</ul></div>')
 
+    pending = isinstance(analysis, str)
+    a = analysis if isinstance(analysis, dict) else {}
+    pr, items = a.get("priorities"), a.get("items")
+    paras = summary.narrative(xml, p, m, pr, items, season)
+    story = "".join(f"<p>{escape(t)}</p>" for t in paras)
+    todo = summary.actions(pr, items)
+    if todo:
+        todo_html = '<ol class="acts">' + "".join(f"<li>{escape(t)}</li>" for t in todo) + "</ol>"
+    elif pending:
+        todo_html = f'<p class="muted">{escape(analysis)}</p>'
+    elif items is not None:
+        todo_html = "<p>Nothing urgent: every item is pulling its weight.</p>"
+    else:
+        todo_html = '<p class="muted">Set up the PoB engine (see README) to get item-by-item advice.</p>'
+    analysed = {i["slot"] for i in items} if items else set()
+    detail = ""
+    if items:
+        detail += (f'<details open><summary>Item by item: keep, fix or replace</summary>'
+                   f'<div class="legend">Each mod was removed in PoB and the build recalculated. "Does nothing" = '
+                   f'no change to toughness or your main skill\'s damage.</div>'
+                   f'<div class="cards" style="margin-top:8px">{item_cards(items)}</div></details>')
+    if pr:
+        detail += (f'<details open><summary>Upgrade priorities: what one good roll is worth</summary>'
+                   f'{priorities_html(pr)}</details>')
+
     tree_link = f'<a href="{escape(tree_url)}" target="_blank" rel="noopener">Open passive tree ↗</a>' if tree_url else ""
     return TEMPLATE.format(
         title=escape(title), penalty=escape(pen_txt), season=escape(season["season"]), cap=cap,
         flags=flag_html, tiles="".join(tiles), resists=res_rows, hits=hits,
         skills="".join(skill_cards), gear="".join(gear_cards), tree_link=tree_link,
-        priorities=priorities_html(priorities),
+        story=story, todo=todo_html, detail=detail,
         live=('<meta http-equiv="refresh" content="3">' if live_note else ""),
         live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else ""))
 
@@ -219,6 +285,14 @@ li.def {{ color:var(--def) }}
 .wide-name {{ font-size:13px }}
 .two .meter-row {{ grid-template-columns:190px 1fr 140px }}
 ol.acts {{ margin:8px 0 0; padding-left:20px }} ol.acts li {{ margin:4px 0 }}
+details {{ margin:10px 0 }}
+summary {{ cursor:pointer; font-weight:600; padding:10px 14px; background:var(--surface); border:1px solid var(--line); border-radius:10px }}
+details[open] > summary {{ margin-bottom:10px }}
+.story p {{ margin:0 0 8px; font-size:15px; line-height:1.55 }} .story p:last-child {{ margin:0 }}
+.chip {{ display:inline-block; font-size:11px; padding:0 6px; border-radius:8px; border:1px solid var(--line); color:var(--ink2); white-space:nowrap }}
+.chip.good {{ border-color:var(--good); color:var(--def) }} .chip.warning {{ border-color:var(--warning) }} .chip.critical {{ border-color:var(--critical); color:var(--critical) }}
+.verdict {{ font-size:12px; font-weight:600 }}
+.lose {{ margin-top:8px; padding:6px 8px; border-left:3px solid var(--critical); background:var(--bg) }}
 .legend {{ font-size:12px; color:var(--ink2); margin-top:6px }}
 @media (max-width:640px) {{ .two {{ grid-template-columns:1fr }} .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
 </style></head>
@@ -226,27 +300,32 @@ ol.acts {{ margin:8px 0 0; padding-left:20px }} ol.acts li {{ margin:4px 0 }}
 {live_note}<div class="top"><h1>{title}</h1><div class="muted small">{tree_link}</div></div>
 <div class="muted small">Season data: {season} · resist penalty in PoB: {penalty} (numbers below include it)</div>
 
-<h2>WARNINGS</h2>
+<h2>THE SHORT VERSION</h2>
+<div class="panel story">{story}</div>
+
+<h2>WHAT TO DO NEXT</h2>
+<div class="panel">{todo}</div>
+
+<h2>DETAILS</h2>
+{detail}
+
+<details><summary>Stats and warnings</summary>
 <div class="panel flags"><ul>{flags}</ul></div>
-
-{priorities}
-
-<h2>OVERVIEW</h2>
-<div class="tiles">{tiles}</div>
-
-<h2>RESISTANCES</h2>
-<div class="panel">{resists}
+<div class="tiles" style="margin-top:10px">{tiles}</div>
+<div class="panel" style="margin-top:10px">{resists}
 <div class="legend">Dashed line = {cap}% cap. Hover or focus a row for details.</div></div>
+<div class="legend" style="margin-top:12px">Biggest hit you can survive</div>
+<div class="tiles" style="margin-top:6px">{hits}</div>
+</details>
 
-<h2>BIGGEST HIT YOU CAN SURVIVE</h2>
-<div class="tiles">{hits}</div>
-
-<h2>SKILLS</h2>
+<details><summary>Skills</summary>
 <div class="cards">{skills}</div>
+</details>
 
-<h2>GEAR</h2>
+<details><summary>Full gear list (every item, including swap weapons, flasks and charms)</summary>
 <div class="legend">Green lines = life, energy shield or resistance mods.</div>
 <div class="cards" style="margin-top:8px">{gear}</div>
+</details>
 </main></body></html>
 """
 
@@ -259,11 +338,11 @@ def main(argv):
     src = Path(args[0])
     out = src.with_suffix(".html") if src.suffix != ".html" else src.with_name(src.stem + "-dash.html")
     xml = load_xml(args[0])
-    pr = None
+    analysis = None
     if engine.available():
-        print("Measuring upgrades in PoB's engine (about 15 seconds)...")
-        pr = analyse(xml)
-    out.write_text(build_page(xml, priorities=pr))
+        print("Measuring your build in PoB's engine (about 20 seconds)...")
+        analysis = analyse_all(xml)
+    out.write_text(build_page(xml, analysis=analysis))
     print(out)
     if "--open" in argv:
         subprocess.Popen(["xdg-open", str(out)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

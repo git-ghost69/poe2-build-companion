@@ -38,3 +38,30 @@ def with_custom_mods(xml_text, mod_lines):
     block = ET.SubElement(cset, "CustomModifierBlock", enabled="true", title="companion what-if")
     block.text = "\n".join(mod_lines)
     return ET.tostring(root, encoding="unicode")
+
+
+def with_config(xml_text, name, number):
+    """Return a copy of the build XML with a PoB config input set (e.g. resistancePenalty = -60)."""
+    root = ET.fromstring(xml_text)
+    config = root.find("Config")
+    cset = config.find(f"ConfigSet[@id='{config.get('activeConfigSet', '1')}']")
+    if cset is None:
+        cset = config.find("ConfigSet")
+    for inp in cset.findall("Input"):
+        if inp.get("name") == name:
+            cset.remove(inp)
+    ET.SubElement(cset, "Input", name=name, number=str(number))
+    return ET.tostring(root, encoding="unicode")
+
+
+def item_report(xml_text):
+    """Per-item / per-mod removal results from engine/items.lua (PoB edits its own item objects)."""
+    import os
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "build.xml"
+        f.write_text(xml_text)
+        res = subprocess.run([str(RUN), str(f)], capture_output=True, text=True, timeout=900,
+                             env={**os.environ, "ENGINE_SCRIPT": "items.lua"})
+        if res.returncode != 0:
+            raise RuntimeError(f"PoB engine failed:\n{res.stderr[-2000:]}")
+        return json.loads(res.stdout)

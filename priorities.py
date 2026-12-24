@@ -3,21 +3,18 @@
 
 For each candidate upgrade (one good gear roll: +30% cold res, +60 life, ...) it adds the roll to the
 build, recalculates with PoB, and ranks by how much tougher (or stronger) the build gets. It also
-ranks gear slots by how little they give, so you know where to put the upgrade.
+tests each upgrade again at the endgame resist penalty.
 
 Usage:  python3 priorities.py builds/mybuild.txt
 """
 import json
-import re
 import sys
 import xml.etree.ElementTree as ET
 
 import engine
-from pob_decode import HERE, load_xml, parse_item
+from pob_decode import HERE, load_xml
 
 HIT_TYPES = ("Physical", "Fire", "Cold", "Lightning", "Chaos")
-DEF_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt")
-ATTACK_WORDS = ("Attack", "Accuracy", "Critical Hit Chance")
 
 
 def candidates(p, is_minion, rolls, cap):
@@ -53,41 +50,6 @@ def toughness_gain(base, new):
     return max(gains) * 100 if gains else 0.0
 
 
-def slot_audit(root, is_minion):
-    """Each defensive slot's life / resist / ES contribution, weakest first."""
-    items = {i.get("id"): i for i in root.iter("Item")}
-    iset = root.find("Items/ItemSet")
-    rows = []
-    for slot in (iset.iter("Slot") if iset is not None else []):
-        if slot.get("name") not in DEF_SLOTS or slot.get("itemId") in (None, "0"):
-            continue
-        it = items.get(slot.get("itemId"))
-        if it is None:
-            continue
-        rarity, name, _, mods = parse_item(it.text or "")
-        life = res = es = 0
-        wasted = []
-        for m in mods:
-            if m.startswith(("Minions", "Allies")):
-                continue
-            if v := re.match(r"\+?(\d+) to maximum Life", m):
-                life += int(v.group(1))
-            elif v := re.match(r"\+?(\d+) to maximum Energy Shield", m):
-                es += int(v.group(1))
-            elif v := re.match(r"\+?(\d+)% to all Elemental Resistances", m):
-                res += 3 * int(v.group(1))
-            elif v := re.match(r"\+?(-?\d+)% to (Fire|Cold|Lightning|Chaos) Resistance", m):
-                res += int(v.group(1))
-            elif v := re.match(r"\+?(\d+)% to (\w+) and (\w+) Resistances", m):
-                res += 2 * int(v.group(1))
-            if is_minion and any(w in m for w in ATTACK_WORDS):
-                wasted.append(m)
-        rows.append({"slot": slot.get("name"), "item": name, "rarity": rarity,
-                     "life": life, "res": res, "es": es, "wasted": wasted,
-                     "score": life + es + 2 * res})
-    return sorted(rows, key=lambda r: r["score"])
-
-
 def analyse(xml):
     season = json.loads((HERE / "season.json").read_text())
     root = ET.fromstring(xml)
@@ -96,13 +58,19 @@ def analyse(xml):
     # Recalculate the base too, so before/after come from the same engine run
     base_p = engine.calculate([xml])[0]["player"]
     cands = candidates(base_p, is_minion, season["upgrade_rolls"], season["resist_cap"])
-    results = engine.calculate([xml] + [engine.with_custom_mods(xml, mods) for _, _, mods in cands])
-    base, variants = results[0], results[1:]
+    # Same tests again at the endgame resist penalty, to see what still matters later
+    end_xml = engine.with_config(xml, "resistancePenalty", season["endgame_resist_penalty"])
+    now_jobs = [xml] + [engine.with_custom_mods(xml, mods) for _, _, mods in cands]
+    end_jobs = [end_xml] + [engine.with_custom_mods(end_xml, mods) for _, _, mods in cands]
+    results = engine.calculate(now_jobs + end_jobs)
+    base, variants = results[0], results[1:len(now_jobs)]
+    end_base, end_variants = results[len(now_jobs)], results[len(now_jobs) + 1:]
 
     ranked = []
-    for (cat, label, _), r in zip(cands, variants):
+    for (cat, label, _), r, er in zip(cands, variants, end_variants):
         if cat == "defence":
             gain = toughness_gain(base["player"], r["player"])
+            end_gain = toughness_gain(end_base["player"], er["player"])
             detail = (f"effective HP {base['player']['TotalEHP']:,.0f} → {r['player']['TotalEHP']:,.0f}; "
                       + ", ".join(f"max {t.lower()} hit {base['player'][f'{t}MaximumHitTaken']:,.0f} → "
                                   f"{r['player'][f'{t}MaximumHitTaken']:,.0f}"
@@ -113,17 +81,18 @@ def analyse(xml):
             side = "minion" if is_minion else "player"
             b, n = base[side].get("CombinedDPS", 0), r[side].get("CombinedDPS", 0)
             gain = (n / b - 1) * 100 if b else 0.0
+            eb, en = end_base[side].get("CombinedDPS", 0), er[side].get("CombinedDPS", 0)
+            end_gain = (en / eb - 1) * 100 if eb else 0.0
             detail = f"{'main minion' if is_minion else 'main skill'} DPS {b:,.0f} → {n:,.0f}"
             what = "more damage"
-        ranked.append({"category": cat, "label": label, "gain": gain, "what": what, "detail": detail})
+        ranked.append({"category": cat, "label": label, "gain": gain, "endgame_gain": end_gain,
+                       "what": what, "detail": detail})
     ranked.sort(key=lambda x: x["gain"], reverse=True)
     defence = [r for r in ranked if r["category"] == "defence"]
     offence = [r for r in ranked if r["category"] == "offence"]
-    slots = slot_audit(root, is_minion)
-    look_for = [r["label"] for r in defence[:3]]
-    actions = [f"Replace {s['slot']} ({s['item']}): gives {s['life']} life and {s['res']}% resists. "
-               f"Look for: {', '.join(look_for)}." for s in slots[:3] if s["score"] < 60]
-    return {"defence": defence, "offence": offence, "slots": slots, "actions": actions, "is_minion": is_minion}
+    endgame = {el: end_base["player"].get(f"{el}Resist", 0) for el in ("Fire", "Cold", "Lightning", "Chaos")}
+    return {"defence": defence, "offence": offence, "is_minion": is_minion,
+            "endgame_resists": endgame, "endgame_penalty": season["endgame_resist_penalty"]}
 
 
 def main(argv):
@@ -134,21 +103,12 @@ def main(argv):
         print("PoB engine not set up (see README: vendor/ + LuaJIT).")
         return 1
     a = analyse(load_xml(argv[1]))
-    print("DO THESE FIRST\n")
-    for i, t in enumerate(a["actions"], 1):
-        print(f"{i}. {t}")
     for title, rows in (("SURVIVE: one good roll each, measured in PoB", a["defence"]),
                         ("DAMAGE: one good roll each, measured in PoB", a["offence"])):
         print(f"\n{title}\n")
         for i, r in enumerate(rows, 1):
-            print(f"{i}. {r['label']}: +{r['gain']:.1f}% {r['what']}")
+            print(f"{i}. {r['label']}: +{r['gain']:.1f}% {r['what']} now, +{r['endgame_gain']:.1f}% at endgame")
             print(f"   {r['detail']}")
-    print("\nWEAKEST GEAR SLOTS (replace these first)\n")
-    for s in a["slots"][:5]:
-        bits = f"life {s['life']}, resists {s['res']}%, ES {s['es']}"
-        print(f"- {s['slot']}: {s['item']} — {bits}")
-        for w in s["wasted"]:
-            print(f"    wasted on a minion build: {w}")
     return 0
 
 
