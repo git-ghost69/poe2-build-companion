@@ -13,7 +13,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import engine
 from dashboard import build_page
+from priorities import analyse
 
 DEFAULT = Path.home() / "Applications/PathOfBuilding-PoE2/Builds"
 OUT = Path(__file__).resolve().parent / "builds" / "live.html"
@@ -38,9 +40,16 @@ def main(argv):
             if key != seen:
                 seen = key
                 try:
+                    xml = f.read_text()
                     note = f"Live · {f.stem} · updated {datetime.now():%H:%M:%S}"
-                    OUT.write_text(build_page(f.read_text(), live_note=note))
+                    calc = engine.available()
+                    # Show the new stats right away, then add priorities once PoB has measured them
+                    OUT.write_text(build_page(xml, live_note=note,
+                                              priorities="Measuring upgrades in PoB's engine…" if calc else None))
                     print(note)
+                    if calc:
+                        OUT.write_text(build_page(xml, live_note=note, priorities=analyse(xml)))
+                        print("  upgrade priorities updated")
                 except Exception as e:  # half-written save etc.: retry next tick
                     print(f"Could not read {f.name} yet: {e}")
                     seen = None

@@ -4,5 +4,13 @@
   "resist_cap": 75,
   "chaos_resist_target": 0,
   "_life_note": "rough rule-of-thumb minimum life+ES by level, tune as you learn",
-  "life_by_level": [[30, 700], [50, 1200], [70, 2200], [90, 3500]]
+  "life_by_level": [[30, 700], [50, 1200], [70, 2200], [90, 3500]],
+  "_upgrade_note": "What one good roll on a single gear slot looks like. Priorities test each of these in PoB's engine. Raise them as you level.",
+  "upgrade_rolls": {
+    "resist": 30,
+    "chaos_resist": 20,
+    "life": 60,
+    "energy_shield": 40,
+    "damage_percent": 25
+  }
 }

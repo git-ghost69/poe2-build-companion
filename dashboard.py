@@ -13,7 +13,9 @@ import xml.etree.ElementTree as ET
 from html import escape
 from pathlib import Path
 
+import engine
 from pob_decode import HERE, checks, fmt, load_xml, parse_item, stats
+from priorities import analyse
 
 DEF_WORDS = ("maximum Life", "maximum Energy Shield", "Resistance", "all Elemental")
 ARMOUR_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt")
@@ -64,7 +66,32 @@ def spirit_meter(total, free):
             f'<div class="t-sub">{fmt(used)} reserved</div></div>')
 
 
-def build_page(xml, live_note=""):
+def priorities_html(pr):
+    """Upgrade priorities section (from priorities.analyse)."""
+    if pr is None:
+        return ""
+    if isinstance(pr, str):  # status message, e.g. still calculating
+        return f'<h2>UPGRADE PRIORITIES</h2><div class="panel muted">{escape(pr)}</div>'
+    acts = "".join(f"<li>{escape(a)}</li>" for a in pr["actions"]) or "<li>No weak gear slots found.</li>"
+
+    top = max([r["gain"] for r in pr["defence"] + pr["offence"]] + [1])  # one scale for both panels
+
+    def bars(rows):
+        return "".join(
+            f'<div class="meter-row" title="{escape(r["detail"])}" tabindex="0">'
+            f'<div class="m-name wide-name">{escape(r["label"])}</div>'
+            f'<div class="m-track"><div class="m-fill accent" style="width:{max(r["gain"], 0) / top * 100:.1f}%"></div></div>'
+            f'<div class="m-fig">+{r["gain"]:.1f}% {escape(r["what"])}</div></div>' for r in rows)
+
+    return (f'<h2>UPGRADE PRIORITIES</h2><div class="panel"><b>Do these first</b><ol class="acts">{acts}</ol></div>'
+            f'<div class="two"><div class="panel"><b>Survive</b> <span class="muted small">one good roll each, measured in PoB</span>'
+            f'{bars(pr["defence"])}</div>'
+            f'<div class="panel"><b>Damage</b> <span class="muted small">one good roll each, measured in PoB</span>'
+            f'{bars(pr["offence"])}</div></div>'
+            f'<div class="legend">"Tougher" = biggest hit you can survive, for the damage type it helps most. Hover a row for exact numbers.</div>')
+
+
+def build_page(xml, live_note="", priorities=None):
     root = ET.fromstring(xml)
     season = json.loads((HERE / "season.json").read_text())
     b = root.find("Build").attrib
@@ -144,6 +171,7 @@ def build_page(xml, live_note=""):
         title=escape(title), penalty=escape(pen_txt), season=escape(season["season"]), cap=cap,
         flags=flag_html, tiles="".join(tiles), resists=res_rows, hits=hits,
         skills="".join(skill_cards), gear="".join(gear_cards), tree_link=tree_link,
+        priorities=priorities_html(priorities),
         live=('<meta http-equiv="refresh" content="3">' if live_note else ""),
         live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else ""))
 
@@ -187,8 +215,12 @@ ul.mods, ul.sups {{ margin:8px 0 0; padding-left:18px }} ul.mods li {{ margin:2p
 li.def {{ color:var(--def) }}
 .slot-note {{ margin-top:6px; font-size:12px }}
 .live {{ color:var(--good); margin-bottom:6px }}
+.two {{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px }}
+.wide-name {{ font-size:13px }}
+.two .meter-row {{ grid-template-columns:190px 1fr 140px }}
+ol.acts {{ margin:8px 0 0; padding-left:20px }} ol.acts li {{ margin:4px 0 }}
 .legend {{ font-size:12px; color:var(--ink2); margin-top:6px }}
-@media (max-width:640px) {{ .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
+@media (max-width:640px) {{ .two {{ grid-template-columns:1fr }} .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
 </style></head>
 <body><main>
 {live_note}<div class="top"><h1>{title}</h1><div class="muted small">{tree_link}</div></div>
@@ -196,6 +228,8 @@ li.def {{ color:var(--def) }}
 
 <h2>WARNINGS</h2>
 <div class="panel flags"><ul>{flags}</ul></div>
+
+{priorities}
 
 <h2>OVERVIEW</h2>
 <div class="tiles">{tiles}</div>
@@ -224,7 +258,12 @@ def main(argv):
         return 1
     src = Path(args[0])
     out = src.with_suffix(".html") if src.suffix != ".html" else src.with_name(src.stem + "-dash.html")
-    out.write_text(build_page(load_xml(args[0])))
+    xml = load_xml(args[0])
+    pr = None
+    if engine.available():
+        print("Measuring upgrades in PoB's engine (about 15 seconds)...")
+        pr = analyse(xml)
+    out.write_text(build_page(xml, priorities=pr))
     print(out)
     if "--open" in argv:
         subprocess.Popen(["xdg-open", str(out)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

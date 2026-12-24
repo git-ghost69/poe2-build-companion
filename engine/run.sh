@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Recalculate a build with PoB's engine. Usage: engine/run.sh <build.xml>  -> JSON on stdout
+# Recalculate a build with PoB's engine. Usage: engine/run.sh <a.xml> [b.xml ...]  -> JSON array on stdout
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 POB="$HERE/../vendor/PathOfBuilding-PoE2"
-XML="$(realpath "$1")"
+ARGS=(); for a in "$@"; do ARGS+=("$(realpath "$a")"); done
 eval "$(luarocks --local --lua-version=5.1 path)"
 export LUA_PATH="$POB/runtime/lua/?.lua;$POB/runtime/lua/?/init.lua;${LUA_PATH:-;}"
 cd "$POB/src"
-exec "$HOME/.local/bin/luajit" "$HERE/calc.lua" "$XML"
+exec "$HOME/.local/bin/luajit" "$HERE/calc.lua" "${ARGS[@]}"

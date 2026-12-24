@@ -1,27 +1,33 @@
--- Run Path of Building's real calculation engine headless on a build XML file.
--- Usage (run.sh sets paths):  luajit calc.lua <build.xml>   -> prints JSON to stdout
-local xmlPath = arg[1]
-local f = assert(io.open(xmlPath, "r"), "cannot open " .. tostring(xmlPath))
-local xmlText = f:read("*a")
-f:close()
+-- Run Path of Building's real calculation engine headless on one or more build XML files.
+-- Usage (run.sh sets paths):  luajit calc.lua <a.xml> [b.xml ...]  -> JSON array on stdout, one result per file
+local paths = { ... }
 
 -- PoB prints startup chatter on stdout; keep stdout clean for our JSON
-local realPrint = print
-print = function(...) io.stderr:write(table.concat({ ... }, "\t"), "\n") end
-
-dofile("HeadlessWrapper.lua")
-loadBuildFromXML(xmlText, "companion")
-
-local out = build.calcsTab.mainOutput
-local result = { player = {}, minion = {} }
-for k, v in pairs(out) do
-	if type(v) == "number" then result.player[k] = v end
+print = function(...)
+	local parts = {}
+	for i = 1, select("#", ...) do parts[i] = tostring(select(i, ...)) end
+	io.stderr:write(table.concat(parts, "\t"), "\n")
 end
-if out.Minion then
-	for k, v in pairs(out.Minion) do
-		if type(v) == "number" then result.minion[k] = v end
+
+dofile("HeadlessWrapper.lua")  -- slow part: loads the engine and game data once
+
+local function numbers(t)
+	local r = {}
+	for k, v in pairs(t or {}) do
+		if type(v) == "number" then r[k] = v end
 	end
+	return r
+end
+
+local results = {}
+for i, path in ipairs(paths) do
+	local f = assert(io.open(path, "r"), "cannot open " .. tostring(path))
+	local xmlText = f:read("*a")
+	f:close()
+	loadBuildFromXML(xmlText, "companion")
+	local out = build.calcsTab.mainOutput
+	results[i] = { player = numbers(out), minion = numbers(out.Minion) }
 end
 
 local dkjson = require "dkjson"
-io.stdout:write(dkjson.encode(result))
+io.stdout:write(dkjson.encode(results))
