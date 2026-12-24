@@ -1,4 +1,5 @@
 """Plain-English summary and action list, built from the stats, upgrade priorities and item report."""
+import re
 import xml.etree.ElementTree as ET
 
 ELEMENTS = ("Fire", "Cold", "Lightning")
@@ -100,12 +101,22 @@ def actions(pr, items, tree=None, gems=None):
                        + (f"Look for {look_for}. " if look_for else "")
                        + (f"Make sure the new one also covers: {'; '.join(lose)}." if lose else "It gives you nothing you'd miss."))
     for i in (items or []):
+        if i["verdict"] == "fix" and i.get("craft") and not i["craft"]["worth_it"]:
+            continue  # nothing that can roll there would help: not worth currency
         if i["verdict"] == "fix":
             dead = [m for m in i["mods"] if m["label"] in ("no effect", "hurts", "attribute") and m["kind"] == "explicit"]
             out.append(f"Keep your {i['slot'].lower()} ({i['name'].split(' — ')[0]}) but reroll "
                        + "; ".join(f"{m['text']} ({m['affix'] or 'mod'})" for m in dead) + "."
                        + (" Check your gem and gear attribute requirements before losing the attribute."
-                          if any(m["label"] == "attribute" for m in dead) else ""))
+                          if any(m["label"] == "attribute" for m in dead) else "")
+                       + (" Crafting steps and odds are on its card below." if i.get("craft") else ""))
+    for i in (items or []):
+        st = next((st for st in (i.get("craft") or {}).get("steps", []) if st["text"].startswith("Exalted Orb")), None)
+        if st and st["could_get"] and i["verdict"] != "replace":
+            odds = re.search(r"Roughly (\d+) of (\d+)", st["text"])
+            out.append(f"Use an Exalted Orb on your {i['slot'].lower()} ({i['name'].split(' — ')[0]}): it has an open slot, "
+                       f"so there's no risk, and roughly {odds.group(1)} in {odds.group(2)} results help"
+                       f" (best: {st['could_get'][0]}).")
     for g in sorted((gems or {}).get("groups", []), key=lambda g: -(g["swap"] or {}).get("gain", 0)):
         if g["swap"]:
             out.append(f"In {g['skill']}, swap {g['swap']['out']} for {g['swap']['in']} "

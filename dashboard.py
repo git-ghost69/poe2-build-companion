@@ -14,6 +14,7 @@ from pathlib import Path
 
 from concurrent.futures import ThreadPoolExecutor
 
+import crafting
 import engine
 import gems_report
 import items_report
@@ -33,8 +34,10 @@ def analyse_all(xml):
         full = pool.submit(engine.full_report, xml)
         pr, data = pr.result(), full.result()
     items = items_report.analyse(xml, data)
+    raw = {i["slot"]: i for i in data["items"]}
     for it in items:
         it["rule"] = items_report.upgrade_rule(it, pr)
+        it["craft"] = crafting.advise(it, raw.get(it["slot"], {}), data["base"])
     return {"priorities": pr, "items": items, "tree": tree_report.analyse(xml, data),
             "gems": gems_report.analyse(xml, data)}
 
@@ -147,6 +150,12 @@ def item_cards(items):
                       if rule["ignore"] else "")
             lose += (f'<div class="small rule"><b>Upgrade when</b> {when if not rule["easy"] else escape(when)} '
                      f'<span class="muted">{escape(rule["worth"])}</span>{ignore}</div>')
+        if it.get("craft"):
+            steps = "".join(
+                f'<li>{escape(st["text"])}'
+                + (f'<div class="muted">Best you could hit: {escape("; ".join(st["could_get"]))}</div>' if st["could_get"] else "")
+                + '</li>' for st in it["craft"]["steps"])
+            lose += f'<div class="small rule craft"><b>Crafting</b><ul>{steps}</ul></div>'
         cards.append(
             f'<div class="card"><div class="c-head"><span class="slot">{escape(it["slot"])}</span>'
             f'<span class="verdict {style}"><span class="badge {style}">{icon}</span> {word}</span></div>'
@@ -318,7 +327,7 @@ def build_page(xml, live_note="", analysis=None):
     detail = ""
     if items:
         detail += (f'<details open><summary>Item by item: keep, fix or replace</summary>'
-                   f'<div class="legend">Each mod was removed in PoB and the build recalculated. "Does nothing" = '
+                   f'<div class="legend">Each mod was removed in PoB and the build recalculated. Crafting: every mod that can roll on the item was added in PoB to see what helps; the odds of rolling it are rough because the game\'s real mod weights aren\'t public. "Does nothing" = '
                    f'no change to toughness or total damage of all your skills.</div>'
                    f'<div class="cards" style="margin-top:8px">{item_cards(items)}</div></details>')
     if gems_r:
@@ -392,6 +401,7 @@ details[open] > summary {{ margin-bottom:10px }}
 .chip.good {{ border-color:var(--good); color:var(--def) }} .chip.warning {{ border-color:var(--warning) }} .chip.critical {{ border-color:var(--critical); color:var(--critical) }}
 .verdict {{ font-size:12px; font-weight:600 }}
 .rule {{ margin-top:8px; padding:6px 8px; border-left:3px solid var(--accent); background:var(--bg) }}
+.rule.craft {{ border-left-color:var(--warning) }}
 .rule ul, ul.nodes {{ margin:2px 0 4px; padding-left:18px }} .r-row {{ margin-top:4px }}
 ul.nodes li {{ margin:6px 0 }} .cards.two {{ grid-template-columns:repeat(auto-fit,minmax(340px,1fr)) }}
 details.inner {{ margin-top:8px }}

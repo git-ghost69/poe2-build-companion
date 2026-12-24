@@ -47,6 +47,57 @@ for _, name in ipairs(slotNames) do
 				end
 			end
 		end
+		-- What could still roll here (for crafting advice): mod groups this base allows at its item level,
+		-- minus groups already on the item. PoB has no real spawn weights (all 1/0), so only counts are meaningful.
+		entry.itemLevel, entry.corrupted = item.itemLevel, item.corrupted and true or false
+		entry.fractured = {}
+		for _, ml in ipairs(item.explicitModLines) do
+			if ml.fractured then table.insert(entry.fractured, modText(ml)) end
+		end
+		if item.rarity == "RARE" and item.affixes then
+			local have = {}
+			for _, list in ipairs({ item.prefixes or {}, item.suffixes or {} }) do
+				for _, a in ipairs(list) do
+					local m = a.modId and item.affixes[a.modId]
+					if m then have[m.group] = true end
+				end
+			end
+			local pool = { Prefix = {}, Suffix = {} }
+			for modId, mod in pairs(item.affixes) do
+				if pool[mod.type] and not have[mod.group] and (mod.level or 0) <= (item.itemLevel or 100)
+					and item:GetModSpawnWeight(mod) > 0 then
+					local g = pool[mod.type][mod.group]
+					if not g or mod.level > g.level then
+						local lines = {}
+						for i = 1, #mod do table.insert(lines, mod[i]) end
+						pool[mod.type][mod.group] = { group = mod.group, text = clean(table.concat(lines, " / ")),
+							level = mod.level, lines = lines }
+					end
+				end
+			end
+			-- Measure each one: add it (middle roll) to the item, recalculate, take it off again
+			entry.canRoll = { prefix = {}, suffix = {} }
+			for kind, groupsByName in pairs(pool) do
+				for _, g in pairs(groupsByName) do
+					local added = 0
+					for _, line in ipairs(g.lines) do
+						local modList = modLib.parseMod(itemLib.applyRange(line, 0.5))
+						if modList then
+							table.insert(item.explicitModLines, { line = line, range = 0.5, modList = modList })
+							added = added + 1
+						end
+					end
+					if added > 0 then
+						item:BuildModList()
+						g.result = C.measure()
+						for _ = 1, added do table.remove(item.explicitModLines) end
+						item:BuildModList()
+					end
+					g.lines = nil
+					table.insert(entry.canRoll[kind:lower()], g)
+				end
+			end
+		end
 		local old = slot.selItemId
 		slot.selItemId = 0
 		entry.unequipped = C.measure()
