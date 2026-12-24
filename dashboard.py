@@ -27,19 +27,29 @@ DEF_WORDS = ("maximum Life", "maximum Energy Shield", "Resistance", "all Element
 ARMOUR_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt")
 
 
-def analyse_all(xml):
-    """Upgrade priorities and the full item/tree/gem analysis in PoB's engine, side by side (~1-2 min)."""
+def analyse_all(xml, on_partial=None):
+    """Upgrade priorities plus the item, tree and gem analysis in PoB's engine (~1 min in all).
+
+    Items and priorities come first (~15 s); if on_partial is given it gets that result before the
+    passive tree and gems are measured. Two engine processes at a time keeps memory use near 2 GB."""
     with ThreadPoolExecutor(2) as pool:
         pr = pool.submit(priorities.analyse, xml)
-        full = pool.submit(engine.full_report, xml)
-        pr, data = pr.result(), full.result()
+        part = pool.submit(engine.full_report, xml, "items")
+        pr, data = pr.result(), part.result()
     items = items_report.analyse(xml, data)
     raw = {i["slot"]: i for i in data["items"]}
     for it in items:
         it["rule"] = items_report.upgrade_rule(it, pr)
         it["craft"] = crafting.advise(it, raw.get(it["slot"], {}), data["base"])
-    return {"priorities": pr, "items": items, "tree": tree_report.analyse(xml, data),
-            "gems": gems_report.analyse(xml, data)}
+    result = {"priorities": pr, "items": items}
+    if on_partial:
+        on_partial(result)
+    with ThreadPoolExecutor(2) as pool:  # ~0.8 GB each; phase one has finished, so memory is free again
+        tree = pool.submit(engine.full_report, xml, "tree")
+        gems = pool.submit(engine.full_report, xml, "gems")
+        result["tree"] = tree_report.analyse(xml, tree.result())
+        result["gems"] = gems_report.analyse(xml, gems.result())
+    return result
 
 
 MOD_LABELS = {  # label -> (text shown, chip style)
@@ -330,6 +340,8 @@ def build_page(xml, live_note="", analysis=None):
                    f'<div class="legend">Each mod was removed in PoB and the build recalculated. Crafting: every mod that can roll on the item was added in PoB to see what helps; the odds of rolling it are rough because the game\'s real mod weights aren\'t public. "Does nothing" = '
                    f'no change to toughness or total damage of all your skills.</div>'
                    f'<div class="cards" style="margin-top:8px">{item_cards(items)}</div></details>')
+    if a.get("pending"):
+        detail += f'<p class="muted">{escape(a["pending"])}</p>'
     if gems_r:
         detail += (f'<details open><summary>Skills and supports: what each is worth, what to swap</summary>'
                    f'{gems_html(gems_r)}</details>')
@@ -453,7 +465,7 @@ def main(argv):
     xml = load_xml(args[0])
     analysis = None
     if engine.available():
-        print("Measuring items, passives and gems in PoB's engine (about 1–2 minutes)...")
+        print("Measuring items, passives and gems in PoB's engine (about 1 minute)...")
         analysis = analyse_all(xml)
     out.write_text(build_page(xml, analysis=analysis))
     print(out)

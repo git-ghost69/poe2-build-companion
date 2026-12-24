@@ -5,7 +5,7 @@ Usage:
   python3 watch.py                 # watch PoB's default Builds folder, open the dashboard
   python3 watch.py <folder>        # watch another folder of saved .xml builds
 
-In PoB: Import (items & skills) -> Ctrl+S. The dashboard updates within a few seconds.
+In PoB: Import (items & skills) -> Ctrl+S. Stats update in seconds, items ~15 s later, tree and gems ~30 s after that.
 """
 import subprocess
 import sys
@@ -44,11 +44,15 @@ def main(argv):
                     calc = engine.available()
                     # Show the new stats right away, then add priorities once PoB has measured them
                     OUT.write_text(build_page(xml, live_note=note,
-                                              analysis="Measuring items, passives and gems in PoB's engine… (about 1–2 minutes)" if calc else None))
+                                              analysis="Measuring your items in PoB's engine… (about 15 seconds)" if calc else None))
                     print(note)
                     if calc:
-                        OUT.write_text(build_page(xml, live_note=note, analysis=analyse_all(xml)))
-                        print("  item report and upgrade priorities updated")
+                        def partial(r):
+                            OUT.write_text(build_page(xml, live_note=note, analysis={
+                                **r, "pending": "Still measuring your passive tree and gems… (under a minute more)"}))
+                            print("  items and upgrade priorities updated")
+                        OUT.write_text(build_page(xml, live_note=note, analysis=analyse_all(xml, partial)))
+                        print("  passive tree and gems updated")
                 except Exception as e:  # half-written save etc.: retry next tick
                     print(f"Could not read {f.name} yet: {e}")
                     seen = None

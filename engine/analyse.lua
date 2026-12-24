@@ -8,6 +8,9 @@ local C = dofile(os.getenv("ENGINE_DIR") .. "/common.lua")
 C.load(XML)
 
 local result = { base = C.measure(), items = {}, tree = { allocated = {}, candidates = {} }, gems = {} }
+-- PARTS=items,tree,gems (default all) lets callers run the parts in parallel processes
+local PARTS = {}
+for p in (os.getenv("PARTS") or "items,tree,gems"):gmatch("[^,]+") do PARTS[p] = true end
 local function clean(s) return (tostring(s or ""):gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")) end
 
 ---------------------------------------------------------------- items
@@ -21,7 +24,7 @@ local function openCount(list)
 	return n
 end
 local slotNames = {}
-for name, slot in pairs(tab.slots) do
+for name, slot in pairs(PARTS.items and tab.slots or {}) do
 	if not slot.nodeId and slot.selItemId and slot.selItemId ~= 0 then table.insert(slotNames, name) end
 end
 table.sort(slotNames)
@@ -115,7 +118,7 @@ local function nodeInfo(node)
 		return t
 	end)(), ascendancy = node.ascendancyName }
 end
-for id, node in pairs(spec.allocNodes) do
+for id, node in pairs(PARTS.tree and spec.allocNodes or {}) do
 	if node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and node.modKey ~= "" then
 		local remove = {}
 		local n = 0
@@ -126,7 +129,7 @@ for id, node in pairs(spec.allocNodes) do
 		table.insert(result.tree.allocated, info)
 	end
 end
-for id, node in pairs(spec.nodes) do
+for id, node in pairs(PARTS.tree and spec.nodes or {}) do
 	if not node.alloc and node.path and #node.path > 0 and #node.path <= 3 and node.modKey ~= ""
 		and not node.ascendancyName and node.type ~= "ClassStart" and node.type ~= "AscendClassStart"
 		and not node.isProxy then
@@ -167,7 +170,7 @@ table.sort(supportPool, function(a, b) return a.name < b.name end)
 result.gemsMaxTier = maxTier
 
 local function calcGem() return C.measure() end
-for gi, group in ipairs(groups) do
+for gi, group in ipairs(PARTS.gems and groups or {}) do
 	if group.includeInFullDPS then
 		local active = nil
 		for _, gem in ipairs(group.gemList) do
@@ -213,14 +216,18 @@ for _, entry in ipairs(result.gems) do
 		local loss = result.base.dps - s.result.dps
 		if not C.triggered[s.name] and loss < worstLoss then worstIdx, worstLoss, worstDps = s.index, loss, s.result.dps end
 	end
-	if worstIdx then
+	local worth = (result.base.dps - entry.disabled.dps) / math.max(result.base.dps, 1)
+	if worstIdx and worth >= 0.02 then  -- skills worth <2% of your damage aren't worth a support hunt
 		local gem = group.gemList[worstIdx]
 		local oldData, oldLevel = gem.gemData, gem.level
 		entry.swapSlot = worstIdx
+		-- Every unused support is tried: PoB's quick compatibility check misses supports that become
+		-- compatible through the group's other gems, so it can't be used to skip any.
 		for _, gd in ipairs(supportPool) do
 			gem.gemData = gd
 			gem.level = build.skillsTab:ProcessGemLevel(gd)
 			local r = C.measure(nil, true)
+			collectgarbage("step", 200)
 			if math.abs(r.dps - worstDps) > 0.001 * math.max(worstDps, 1) then  -- skip supports that change nothing
 				table.insert(entry.swaps, { name = gd.name, tier = gd.Tier, dps = r.dps })
 			end

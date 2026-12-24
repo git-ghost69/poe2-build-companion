@@ -18,7 +18,9 @@ Point it at a Path of Exile 2 build and see where it's weak. Reusable each seaso
 
 "Damage" everywhere is the total DPS of every skill on your active weapon set (minions, totems, traps, offerings, DoTs), from PoB's Full DPS. Damage a support triggers on its own (e.g. on-death explosions) is left out, because PoB assumes it happens nonstop.
 
-Live workflow: change gear in game → in PoB, **Import** items & skills → **Ctrl+S** → dashboard updates.
+Live workflow: change gear in game → in PoB, **Import** items & skills → **Ctrl+S** → dashboard updates: stats at once, items, crafting and priorities after ~20 s, passive tree and gems after ~70 s.
+
+Crafting advice: every mod that can roll on a rare (PoB's mod data, by base and item level) is added in PoB and measured, so "what would help" is real; the odds of rolling it are rough because PoB has no real spawn weights. Removal odds (Annulment, with or without an Omen) are exact. `python3 tree_report.py`, `gems_report.py` and `items_report.py` print the same findings in the terminal.
 
 ## Setup (Linux)
 
