@@ -11,7 +11,7 @@ Usage:  python3 gems_report.py builds/mybuild.txt
 import sys
 
 import engine
-from items_report import loss
+from items_report import loss, minion_loss
 from pob_decode import load_xml
 
 DEAD = 0.2      # % : a support below this adds nothing PoB can measure
@@ -32,6 +32,8 @@ def analyse(xml, data=None):
         supports = []
         for s in g["supports"]:
             d, dmg = loss(base, s["result"])
+            mn = minion_loss(base, s["result"])
+            d = max(d, mn)  # a support that keeps your minions alive counts as defence
             if s["name"] in triggered:
                 status = "triggered"
             elif max(d, dmg) < DEAD and any(w in s["name"] for w in UNSCORED):
@@ -40,7 +42,7 @@ def analyse(xml, data=None):
                 status = "dead"
             else:
                 status = "works"
-            supports.append({"name": s["name"], "defence": d, "damage": dmg, "status": status})
+            supports.append({"name": s["name"], "defence": d, "damage": dmg, "minion": mn, "status": status})
         swap_options = []
         if g.get("swaps"):
             worst = next(s for s in g["supports"] if s["index"] == g["swapSlot"])

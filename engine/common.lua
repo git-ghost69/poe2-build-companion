@@ -46,6 +46,10 @@ function C.snapshot(out)
 	local r = { hits = {}, skills = {} }
 	for _, k in ipairs(HIT_KEYS) do r.hits[k] = out[k] end
 	r.ehp, r.life, r.es = out.TotalEHP, out.Life, out.EnergyShield
+	if out.Minion then  -- the main skill's minion; minion life/res mods apply to all minions alike
+		r.minionHits = {}
+		for _, k in ipairs(HIT_KEYS) do r.minionHits[k] = out.Minion[k] end
+	end
 	for _, s in ipairs(out.SkillDPS or {}) do
 		local dps = (s.dps or 0) * (s.count or 1)
 		if dps ~= dps or dps == math.huge or dps == -math.huge then dps = 0 end  -- NaN/inf -> 0 (JSON-safe)

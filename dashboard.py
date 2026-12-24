@@ -44,6 +44,7 @@ MOD_LABELS = {  # label -> (text shown, chip style)
     "hurts": ("hurts", "critical"), "utility": ("utility, not measured", "neutral"),
     "surplus": ("spare spirit", "neutral"), "other skill": ("for skills you don't use", "warning"),
     "minion survival": ("keeps minions alive", "neutral"), "attribute": ("only for requirements", "warning"),
+    "minion tough": ("minions survive more", "good"),
 }
 SUPPORT_STATUS = {"works": ("helps", "good"), "dead": ("does nothing", "warning"),
                   "unscored": ("not scored by PoB", "neutral"), "triggered": ("own damage, not counted", "neutral")}
@@ -152,7 +153,9 @@ def item_cards(items):
             f'<b>{escape(it["name"])}</b> <span class="muted small">{escape(it["rarity"])}</span>'
             f'<div class="small">{escape(it["why"][0].upper() + it["why"][1:])}.</div>'
             f'<div class="small muted">Without it: −{max(it["defence"], 0):.1f}% toughness, '
-            f'−{max(it["damage"], 0):.1f}% damage</div>{opens}<ul class="mods">{mods}</ul>{lose}</div>')
+            f'−{max(it["damage"], 0):.1f}% damage'
+            + (f', −{it["minion"]:.1f}% minion toughness' if it.get("minion", 0) >= 0.2 else "")
+            + f'</div>{opens}<ul class="mods">{mods}</ul>{lose}</div>')
     return "".join(cards)
 
 
@@ -183,7 +186,9 @@ def tree_html(t):
             f'<ul class="nodes">{refund}</ul></div>'
             f'<div class="card"><b>Best next points (within 3 points of your tree)</b>'
             f'<div class="legend">Toughness</div><ul class="nodes">{best(t["best_defence"], "defence", "tougher")}</ul>'
-            f'<div class="legend">Damage</div><ul class="nodes">{best(t["best_damage"], "damage", "damage")}</ul></div></div>'
+            f'<div class="legend">Damage</div><ul class="nodes">{best(t["best_damage"], "damage", "damage")}</ul>'
+            + (f'<div class="legend">Minion toughness</div><ul class="nodes">{best(t["best_minion"], "minion", "minions tougher")}</ul>'
+               if t.get("best_minion") else "") + '</div></div>'
             f'<details class="inner"><summary>Low value but kept for a reason ({len(t["explain"])})</summary>'
             f'<ul class="nodes">{explain}</ul></details>')
 
@@ -194,7 +199,12 @@ def gems_html(g):
         sups = []
         for s in x["supports"]:
             text, style = SUPPORT_STATUS[s["status"]]
-            amount = f' <span class="small">({s["damage"]:.1f}% damage)</span>' if s["status"] == "works" else ""
+            amount = ""
+            if s["status"] == "works":
+                bits = [f'{s["damage"]:.1f}% damage'] if s["damage"] >= 0.2 else []
+                bits += [f'{s["minion"]:.1f}% minion toughness'] if s.get("minion", 0) >= 0.2 else []
+                amount = f' <span class="small">({", ".join(bits) or "small"})</span>'
+
             sups.append(f'<li><span class="chip {style}">{text}</span> {escape(s["name"])}{amount}</li>')
         sups = "".join(sups) or '<li class="muted">no supports</li>'
         tips = ""
