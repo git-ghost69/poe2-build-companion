@@ -358,13 +358,43 @@ def build_page(xml, live_note="", analysis=None):
         flags=flag_html, tiles="".join(tiles), resists=res_rows, hits=hits,
         skills="".join(skill_cards), gear="".join(gear_cards), tree_link=tree_link,
         story=story, todo=todo_html, detail=detail,
-        live=('<meta http-equiv="refresh" content="3">' if live_note else ""),
+        live=(LIVE_JS if live_note else ""),
         live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else ""))
 
 
+# Live pages reload themselves when the dashboard changes, keeping which sections are open.
+# Served (phone): polls /version and reloads only on change. Opened as a file: reloads every 3 s.
+LIVE_JS = """<script>
+(function () {
+  var KEY = "poe2-open";
+  function sections() { return Array.prototype.slice.call(document.querySelectorAll("details")); }
+  function name(d) { var s = d.querySelector("summary"); return s ? s.textContent.trim() : ""; }
+  try {
+    var open = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    if (open) sections().forEach(function (d) { if (name(d) in open) d.open = open[name(d)]; });
+  } catch (e) {}
+  function reload() {
+    var open = {};
+    sections().forEach(function (d) { open[name(d)] = d.open; });
+    sessionStorage.setItem(KEY, JSON.stringify(open));
+    location.reload();
+  }
+  if (location.protocol.indexOf("http") === 0) {
+    var seen = null;
+    setInterval(function () {
+      fetch("version", {cache: "no-store"}).then(function (r) { return r.text(); }).then(function (v) {
+        if (seen === null) seen = v; else if (v !== seen) reload();
+      }).catch(function () {});
+    }, 3000);
+  } else {
+    setTimeout(reload, 3000);
+  }
+})();
+</script>"""
+
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title}</title>{live}
+<title>{title}</title>
 <style>
 :root {{ --bg:#111214; --surface:#191919; --line:#2a2b2e; --ink:#efefef; --ink2:#9c9c9c; --accent:#3d8bfd; --track:#2b3440;
   --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d; --def:#53c556; }}
@@ -419,7 +449,7 @@ ul.nodes li {{ margin:6px 0 }} .cards.two {{ grid-template-columns:repeat(auto-f
 details.inner {{ margin-top:8px }}
 .lose {{ margin-top:8px; padding:6px 8px; border-left:3px solid var(--critical); background:var(--bg) }}
 .legend {{ font-size:12px; color:var(--ink2); margin-top:6px }}
-@media (max-width:640px) {{ .two {{ grid-template-columns:1fr }} .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
+@media (max-width:640px) {{ main {{ padding:12px }} .chip {{ white-space:normal }} .two .meter-row {{ grid-template-columns:1fr auto; grid-template-areas:"name fig" "bar bar"; row-gap:4px }} .two .m-name {{ grid-area:name }} .two .m-track {{ grid-area:bar }} .two .m-fig {{ grid-area:fig; grid-column:auto; text-align:right }} .cards, .cards.two {{ grid-template-columns:1fr }} .two {{ grid-template-columns:1fr }} .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
 </style></head>
 <body><main>
 {live_note}<div class="top"><h1>{title}</h1><div class="muted small">{tree_link}</div></div>
@@ -451,7 +481,7 @@ details.inner {{ margin-top:8px }}
 <div class="legend">Green lines = life, energy shield or resistance mods.</div>
 <div class="cards" style="margin-top:8px">{gear}</div>
 </details>
-</main></body></html>
+</main>{live}</body></html>
 """
 
 

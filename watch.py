@@ -5,9 +5,15 @@ Usage:
   python3 watch.py                 # watch PoB's default Builds folder, open the dashboard
   python3 watch.py <folder>        # watch another folder of saved .xml builds
 
+The dashboard is also served on your home network (port 8765) so you can open it on
+your phone: the address is printed at start. Only the dashboard page is served.
+
 In PoB: Import (items & skills) -> Ctrl+S. Stats update in seconds, items ~15 s later, tree and gems ~30 s after that.
 """
+import http.server
+import socket
 import subprocess
+import threading
 import sys
 import time
 from datetime import datetime
@@ -18,6 +24,44 @@ from dashboard import analyse_all, build_page
 
 DEFAULT = Path.home() / "Applications/PathOfBuilding-PoE2/Builds"
 OUT = Path(__file__).resolve().parent / "builds" / "live.html"
+PORT = 8765
+
+
+class Page(http.server.BaseHTTPRequestHandler):
+    """Serves only the live dashboard (/) and its change stamp (/version)."""
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            body = OUT.read_bytes() if OUT.exists() else b"Waiting for the first save in Path of Building..."
+            kind = "text/html; charset=utf-8"
+        elif path == "/version":
+            body = str(OUT.stat().st_mtime_ns if OUT.exists() else 0).encode()
+            kind = "text/plain"
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def lan_address():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.168.0.1", 9))  # picks the outgoing interface; sends nothing
+        return s.getsockname()[0]
+
+
+def serve():
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print(f"On your phone (same Wi-Fi): http://{lan_address()}:{PORT}")
 
 
 def newest(folder):
@@ -31,6 +75,7 @@ def main(argv):
         print(f"No such folder: {folder}")
         return 1
     print(f"Watching {folder}  →  {OUT}   (Ctrl+C to stop)")
+    serve()
     seen, opened = None, False
     while True:
         f = newest(folder)

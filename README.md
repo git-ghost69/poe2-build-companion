@@ -7,7 +7,7 @@ Point it at a Path of Exile 2 build and see where it's weak. Reusable each seaso
 
 | Command | What it does |
 |---|---|
-| `python3 watch.py` | **Live dashboard.** Watches Path of Building's `Builds` folder; every time you save in PoB the page refreshes. |
+| `python3 watch.py` | **Live dashboard.** Watches Path of Building's `Builds` folder; every time you save in PoB the page refreshes. Also served on your home Wi-Fi at `http://<laptop-ip>:8765` (printed at start) for your phone; it reloads itself on changes and keeps the sections you had open. |
 | `python3 dashboard.py builds/<name>.txt --open` | One-off dashboard from an export code (or saved `.xml`): short summary, to-do list, then item-by-item and upgrade details. |
 | `python3 items_report.py builds/<name>.txt` | Every item: remove each mod in PoB, recalculate → keep / fix / replace, which mods do nothing, and when a new item is an upgrade. |
 | `python3 gems_report.py builds/<name>.txt` | Every skill and support: what it's worth, dead supports, the best unused support for the weakest socket, value of a gem level. |
