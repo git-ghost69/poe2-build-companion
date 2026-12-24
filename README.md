@@ -9,10 +9,14 @@ Point it at a Path of Exile 2 build and see where it's weak. Reusable each seaso
 |---|---|
 | `python3 watch.py` | **Live dashboard.** Watches Path of Building's `Builds` folder; every time you save in PoB the page refreshes. |
 | `python3 dashboard.py builds/<name>.txt --open` | One-off dashboard from an export code (or saved `.xml`): short summary, to-do list, then item-by-item and upgrade details. |
-| `python3 items_report.py builds/<name>.txt` | Every item: remove each mod in PoB, recalculate → keep / fix / replace, and which mods do nothing. |
+| `python3 items_report.py builds/<name>.txt` | Every item: remove each mod in PoB, recalculate → keep / fix / replace, which mods do nothing, and when a new item is an upgrade. |
+| `python3 gems_report.py builds/<name>.txt` | Every skill and support: what it's worth, dead supports, the best unused support for the weakest socket, value of a gem level. |
+| `python3 tree_report.py builds/<name>.txt` | Passive tree: points doing nothing (refund) and the best nodes within 3 points. |
 | `python3 priorities.py builds/<name>.txt` | What one good roll (+30% res, +60 life, …) is worth now and at the endgame resist penalty. |
 | `python3 pob_decode.py builds/<name>.txt` | Text summary with real mod rolls and automatic warnings. |
-| `engine/run.sh <a.xml> [b.xml …]` | Recalculates builds with Path of Building's own engine (headless); `ENGINE_SCRIPT=items.lua` runs the item report. |
+| `engine/run.sh <a.xml> [b.xml …]` | Recalculates builds with Path of Building's own engine (headless); `ENGINE_SCRIPT=analyse.lua` runs the full item/tree/gem analysis (~1–2 min). |
+
+"Damage" everywhere is the total DPS of every skill on your active weapon set (minions, totems, traps, offerings, DoTs), from PoB's Full DPS. Damage a support triggers on its own (e.g. on-death explosions) is left out, because PoB assumes it happens nonstop.
 
 Live workflow: change gear in game → in PoB, **Import** items & skills → **Ctrl+S** → dashboard updates.
 

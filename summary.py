@@ -21,7 +21,7 @@ def times_harder(res, cap):
     return (100 - res) / (100 - cap)
 
 
-def narrative(xml, p, m, pr, items, season):
+def narrative(xml, p, m, pr, items, season, gems=None):
     root = ET.fromstring(xml)
     b = root.find("Build").attrib
     cap = season["resist_cap"]
@@ -30,7 +30,12 @@ def narrative(xml, p, m, pr, items, season):
     skill = main_skill(root)
     paras = []
 
-    if m:
+    if gems and gems["groups"]:
+        top = [g for g in gems["groups"] if g["damage"] >= 5][:4]
+        paras.append(f"Your {who}, deals about {gems['total_dps']:,.0f} DPS counting every skill it runs"
+                     + (". What each is worth (what you'd lose without it; buffs like offerings boost the others): "
+                        + ", ".join(f"{g['skill']} {g['damage']:.0f}%" for g in top) if top else "") + ".")
+    elif m:
         paras.append(f"Your {who}, is a minion build: {skill} does most of the killing at about "
                      f"{m.get('CombinedDPS', 0):,.0f} DPS.")
     else:
@@ -65,8 +70,27 @@ def narrative(xml, p, m, pr, items, season):
     return paras
 
 
-def actions(pr, items):
-    """Numbered to-do list: replace weak items, fix items with dead mods, in that order."""
+def more_narrative(tree, gems):
+    """Paragraphs on where the damage comes from and how well the passive points are spent."""
+    paras = []
+    if gems and gems["groups"]:
+        dead = sum(1 for g in gems["groups"] for s in g["supports"] if s["status"] == "dead")
+        swaps = [g for g in gems["groups"] if g["swap"]]
+        if dead or swaps:
+            paras.append(f"{dead} support gem(s) do nothing measurable, and {len(swaps)} skill(s) have a better support "
+                         "available. See \u201cSkills and supports\u201d below.")
+    if tree:
+        if tree["refund"]:
+            pts = sum(n["points"] for n in tree["refund"])
+            paras.append(f"On the passive tree, about {pts} point(s) do nothing for this build ("
+                         + ", ".join(sorted({n["name"] for n in tree["refund"]})) + "). Moving them is cheap value.")
+        else:
+            paras.append("Every passive point you've spent does something measurable.")
+    return paras
+
+
+def actions(pr, items, tree=None, gems=None):
+    """Numbered to-do list, cheapest wins first within each kind: items, then gems, then tree."""
     look_for = ", ".join(r["label"] for r in (pr or {}).get("defence", [])[:3])
     out = []
     for i in (items or []):
@@ -77,7 +101,20 @@ def actions(pr, items):
                        + (f"Make sure the new one also covers: {'; '.join(lose)}." if lose else "It gives you nothing you'd miss."))
     for i in (items or []):
         if i["verdict"] == "fix":
-            dead = [m for m in i["mods"] if m["label"] in ("no effect", "hurts") and m["kind"] == "explicit"]
+            dead = [m for m in i["mods"] if m["label"] in ("no effect", "hurts", "attribute") and m["kind"] == "explicit"]
             out.append(f"Keep your {i['slot'].lower()} ({i['name'].split(' — ')[0]}) but reroll "
-                       + "; ".join(f"{m['text']} ({m['affix'] or 'mod'})" for m in dead) + ".")
+                       + "; ".join(f"{m['text']} ({m['affix'] or 'mod'})" for m in dead) + "."
+                       + (" Check your gem and gear attribute requirements before losing the attribute."
+                          if any(m["label"] == "attribute" for m in dead) else ""))
+    for g in sorted((gems or {}).get("groups", []), key=lambda g: -(g["swap"] or {}).get("gain", 0)):
+        if g["swap"]:
+            out.append(f"In {g['skill']}, swap {g['swap']['out']} for {g['swap']['in']} "
+                       f"({g['swap']['gain']:+.0f}% total damage).")
+    lv = sorted((g for g in (gems or {}).get("groups", []) if g["level"]), key=lambda g: -g["level"]["gain"])
+    if lv:
+        out.append("Level up gems in this order: " + ", ".join(f"{g['skill']} ({g['level']['gain']:+.0f}% per level)" for g in lv[:4]) + ".")
+    if tree and tree["refund"]:
+        targets = [c["name"] for c in (tree["best_defence"][:2] + tree["best_damage"][:1]) if c["kind"] != "keystone"]
+        out.append(f"Refund {', '.join(sorted({n['name'] for n in tree['refund']}))} on the passive tree"
+                   + (f" and put the points toward {', '.join(targets)}." if targets else "."))
     return out

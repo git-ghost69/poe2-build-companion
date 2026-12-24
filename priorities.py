@@ -78,12 +78,11 @@ def analyse(xml):
                                   if round(r['player'][f'{t}MaximumHitTaken']) != round(base['player'][f'{t}MaximumHitTaken'])))
             what = "tougher"
         else:
-            side = "minion" if is_minion else "player"
-            b, n = base[side].get("CombinedDPS", 0), r[side].get("CombinedDPS", 0)
+            b, n = base["companion"]["dps"], r["companion"]["dps"]
             gain = (n / b - 1) * 100 if b else 0.0
-            eb, en = end_base[side].get("CombinedDPS", 0), er[side].get("CombinedDPS", 0)
+            eb, en = end_base["companion"]["dps"], er["companion"]["dps"]
             end_gain = (en / eb - 1) * 100 if eb else 0.0
-            detail = f"{'main minion' if is_minion else 'main skill'} DPS {b:,.0f} → {n:,.0f}"
+            detail = f"total DPS of all your skills {b:,.0f} → {n:,.0f}"
             what = "more damage"
         ranked.append({"category": cat, "label": label, "gain": gain, "endgame_gain": end_gain,
                        "what": what, "detail": detail})

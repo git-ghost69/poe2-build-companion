@@ -54,14 +54,15 @@ def with_config(xml_text, name, number):
     return ET.tostring(root, encoding="unicode")
 
 
-def item_report(xml_text):
-    """Per-item / per-mod removal results from engine/items.lua (PoB edits its own item objects)."""
+def full_report(xml_text):
+    """Everything engine/analyse.lua measures in one PoB run: per item/mod, per passive node, per gem.
+    About 1-2 minutes; results are hits you survive, EHP and total DPS for each change."""
     import os
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "build.xml"
         f.write_text(xml_text)
         res = subprocess.run([str(RUN), str(f)], capture_output=True, text=True, timeout=900,
-                             env={**os.environ, "ENGINE_SCRIPT": "items.lua"})
+                             env={**os.environ, "ENGINE_SCRIPT": "analyse.lua"})
         if res.returncode != 0:
             raise RuntimeError(f"PoB engine failed:\n{res.stderr[-2000:]}")
         return json.loads(res.stdout)

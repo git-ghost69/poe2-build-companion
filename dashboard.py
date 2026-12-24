@@ -15,9 +15,11 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 import engine
+import gems_report
 import items_report
 import priorities
 import summary
+import tree_report
 from pob_decode import HERE, checks, fmt, load_xml, parse_item, stats
 
 DEF_WORDS = ("maximum Life", "maximum Energy Shield", "Resistance", "all Elemental")
@@ -25,18 +27,26 @@ ARMOUR_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", 
 
 
 def analyse_all(xml):
-    """Run upgrade priorities and the item report in PoB's engine, side by side (~20 s)."""
+    """Upgrade priorities and the full item/tree/gem analysis in PoB's engine, side by side (~1-2 min)."""
     with ThreadPoolExecutor(2) as pool:
         pr = pool.submit(priorities.analyse, xml)
-        items = pool.submit(items_report.analyse, xml)
-        return {"priorities": pr.result(), "items": items.result()}
+        full = pool.submit(engine.full_report, xml)
+        pr, data = pr.result(), full.result()
+    items = items_report.analyse(xml, data)
+    for it in items:
+        it["rule"] = items_report.upgrade_rule(it, pr)
+    return {"priorities": pr, "items": items, "tree": tree_report.analyse(xml, data),
+            "gems": gems_report.analyse(xml, data)}
 
 
 MOD_LABELS = {  # label -> (text shown, chip style)
     "works": ("helps", "good"), "minor": ("small help", "neutral"), "no effect": ("does nothing", "warning"),
     "hurts": ("hurts", "critical"), "utility": ("utility, not measured", "neutral"),
-    "surplus": ("spare spirit", "neutral"), "other skill": ("helps another skill", "neutral"),
+    "surplus": ("spare spirit", "neutral"), "other skill": ("for skills you don't use", "warning"),
+    "minion survival": ("keeps minions alive", "neutral"), "attribute": ("only for requirements", "warning"),
 }
+SUPPORT_STATUS = {"works": ("helps", "good"), "dead": ("does nothing", "warning"),
+                  "unscored": ("not scored by PoB", "neutral"), "triggered": ("own damage, not counted", "neutral")}
 VERDICTS = {"keep": ("Keep", "good", "✓"), "fix": ("Fix", "warning", "!"), "replace": ("Replace", "critical", "✕")}
 
 
@@ -122,6 +132,20 @@ def item_cards(items):
         if it["rarity"] == "Rare" and (it["open_prefixes"] or it["open_suffixes"]):
             opens = (f'<div class="small muted">Open slots: {it["open_prefixes"]} prefix, '
                      f'{it["open_suffixes"]} suffix (room to add a mod)</div>')
+        rule = it.get("rule")
+        if rule:
+            wanted = ", ".join(rule["wanted"]) or "stats from the upgrade priorities"
+            if rule["easy"]:
+                when = f"any {it['slot'].lower().rstrip(' 12')} with {wanted} is already better."
+            elif rule["keep"]:
+                when = (f"a new one has <b>{escape('; '.join(rule['keep']))}</b> (or you've covered them elsewhere) "
+                        f"<b>plus</b> any of: {escape(wanted)}.")
+            else:
+                when = f"a new one has any of: {escape(wanted)}."
+            ignore = (f'<div class="muted">Don\'t pay extra for: {escape("; ".join(rule["ignore"]))}</div>'
+                      if rule["ignore"] else "")
+            lose += (f'<div class="small rule"><b>Upgrade when</b> {when if not rule["easy"] else escape(when)} '
+                     f'<span class="muted">{escape(rule["worth"])}</span>{ignore}</div>')
         cards.append(
             f'<div class="card"><div class="c-head"><span class="slot">{escape(it["slot"])}</span>'
             f'<span class="verdict {style}"><span class="badge {style}">{icon}</span> {word}</span></div>'
@@ -130,6 +154,63 @@ def item_cards(items):
             f'<div class="small muted">Without it: −{max(it["defence"], 0):.1f}% toughness, '
             f'−{max(it["damage"], 0):.1f}% damage</div>{opens}<ul class="mods">{mods}</ul>{lose}</div>')
     return "".join(cards)
+
+
+def pct(x):
+    return f"{x:+.1f}%"
+
+
+def node_li(n, extra=""):
+    return (f'<li><b>{escape(n["name"])}</b> <span class="muted small">{n["points"]} pt'
+            f'{", " + n["kind"] if n["kind"] in ("keystone", "notable") else ""}</span>{extra}'
+            f'<div class="small muted">{escape("; ".join(n["stats"]))}</div></li>')
+
+
+def tree_html(t):
+    refund = "".join(node_li(n, f' <span class="chip warning">does nothing</span>') for n in t["refund"]) \
+        or '<li class="muted">None: every point you spent does something.</li>'
+    explain = "".join(node_li(n, f' <span class="chip neutral">{escape(why)}</span>') for n, why in t["explain"])
+    def best(rows, key, word):
+        out = []
+        for c in rows:
+            per = f" ({c[key] / c['points']:.1f}%/pt)" if c["points"] > 1 else ""
+            warn = (' <span class="chip warning">keystone: changes how your build works, read it first</span>'
+                    if c["kind"] == "keystone" else "")
+            out.append(node_li(c, f' <span class="chip good">{c[key]:+.1f}% {word}{per}</span>{warn}'))
+        return "".join(out) or '<li class="muted">Nothing within 3 points.</li>'
+    return (f'<div class="cards two"><div class="card"><b>Points doing nothing</b>'
+            f'<div class="legend">Removed in PoB with everything hanging off it: no change to toughness or total damage. Refund these first.</div>'
+            f'<ul class="nodes">{refund}</ul></div>'
+            f'<div class="card"><b>Best next points (within 3 points of your tree)</b>'
+            f'<div class="legend">Toughness</div><ul class="nodes">{best(t["best_defence"], "defence", "tougher")}</ul>'
+            f'<div class="legend">Damage</div><ul class="nodes">{best(t["best_damage"], "damage", "damage")}</ul></div></div>'
+            f'<details class="inner"><summary>Low value but kept for a reason ({len(t["explain"])})</summary>'
+            f'<ul class="nodes">{explain}</ul></details>')
+
+
+def gems_html(g):
+    cards = []
+    for x in g["groups"]:
+        sups = []
+        for s in x["supports"]:
+            text, style = SUPPORT_STATUS[s["status"]]
+            amount = f' <span class="small">({s["damage"]:.1f}% damage)</span>' if s["status"] == "works" else ""
+            sups.append(f'<li><span class="chip {style}">{text}</span> {escape(s["name"])}{amount}</li>')
+        sups = "".join(sups) or '<li class="muted">no supports</li>'
+        tips = ""
+        if x["swap"]:
+            tips += (f'<div class="small rule"><b>Swap</b> {escape(x["swap"]["out"])} → <b>{escape(x["swap"]["in"])}</b>: '
+                     f'{x["swap"]["gain"]:+.1f}% total damage</div>')
+        if x["level"]:
+            tips += (f'<div class="small rule"><b>Level it up</b> (now {x["level"]["from"]}): '
+                     f'{x["level"]["gain"]:+.1f}% total damage per level</div>')
+        worth = (f'worth {x["damage"]:.0f}% of your damage' if x["worth"] >= 0.5
+                 else "no measured damage or toughness (fine if it's utility: curses, triggers, movement)")
+        cards.append(f'<div class="card"><div class="c-head"><b>{escape(x["skill"])}</b></div>'
+                     f'<div class="small muted">{worth}</div><ul class="mods">{sups}</ul>{tips}</div>')
+    note = (f'Total damage across all skills: {g["total_dps"]:,.0f} DPS.'
+            + (f' Not counted: {", ".join(g["triggered"])} (triggered damage PoB assumes happens nonstop).' if g["triggered"] else ""))
+    return f'<div class="legend">{escape(note)}</div><div class="cards" style="margin-top:8px">{"".join(cards)}</div>'
 
 
 def build_page(xml, live_note="", analysis=None):
@@ -210,9 +291,11 @@ def build_page(xml, live_note="", analysis=None):
     pending = isinstance(analysis, str)
     a = analysis if isinstance(analysis, dict) else {}
     pr, items = a.get("priorities"), a.get("items")
-    paras = summary.narrative(xml, p, m, pr, items, season)
+    paras = summary.narrative(xml, p, m, pr, items, season, a.get("gems"))
+    tree_r, gems_r = a.get("tree"), a.get("gems")
+    paras += summary.more_narrative(tree_r, gems_r)
     story = "".join(f"<p>{escape(t)}</p>" for t in paras)
-    todo = summary.actions(pr, items)
+    todo = summary.actions(pr, items, tree_r, gems_r)
     if todo:
         todo_html = '<ol class="acts">' + "".join(f"<li>{escape(t)}</li>" for t in todo) + "</ol>"
     elif pending:
@@ -226,8 +309,14 @@ def build_page(xml, live_note="", analysis=None):
     if items:
         detail += (f'<details open><summary>Item by item: keep, fix or replace</summary>'
                    f'<div class="legend">Each mod was removed in PoB and the build recalculated. "Does nothing" = '
-                   f'no change to toughness or your main skill\'s damage.</div>'
+                   f'no change to toughness or total damage of all your skills.</div>'
                    f'<div class="cards" style="margin-top:8px">{item_cards(items)}</div></details>')
+    if gems_r:
+        detail += (f'<details open><summary>Skills and supports: what each is worth, what to swap</summary>'
+                   f'{gems_html(gems_r)}</details>')
+    if tree_r:
+        detail += (f'<details open><summary>Passive tree: wasted points and best next points</summary>'
+                   f'{tree_html(tree_r)}</details>')
     if pr:
         detail += (f'<details open><summary>Upgrade priorities: what one good roll is worth</summary>'
                    f'{priorities_html(pr)}</details>')
@@ -292,6 +381,10 @@ details[open] > summary {{ margin-bottom:10px }}
 .chip {{ display:inline-block; font-size:11px; padding:0 6px; border-radius:8px; border:1px solid var(--line); color:var(--ink2); white-space:nowrap }}
 .chip.good {{ border-color:var(--good); color:var(--def) }} .chip.warning {{ border-color:var(--warning) }} .chip.critical {{ border-color:var(--critical); color:var(--critical) }}
 .verdict {{ font-size:12px; font-weight:600 }}
+.rule {{ margin-top:8px; padding:6px 8px; border-left:3px solid var(--accent); background:var(--bg) }}
+.rule ul, ul.nodes {{ margin:2px 0 4px; padding-left:18px }} .r-row {{ margin-top:4px }}
+ul.nodes li {{ margin:6px 0 }} .cards.two {{ grid-template-columns:repeat(auto-fit,minmax(340px,1fr)) }}
+details.inner {{ margin-top:8px }}
 .lose {{ margin-top:8px; padding:6px 8px; border-left:3px solid var(--critical); background:var(--bg) }}
 .legend {{ font-size:12px; color:var(--ink2); margin-top:6px }}
 @media (max-width:640px) {{ .two {{ grid-template-columns:1fr }} .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
@@ -340,7 +433,7 @@ def main(argv):
     xml = load_xml(args[0])
     analysis = None
     if engine.available():
-        print("Measuring your build in PoB's engine (about 20 seconds)...")
+        print("Measuring items, passives and gems in PoB's engine (about 1–2 minutes)...")
         analysis = analyse_all(xml)
     out.write_text(build_page(xml, analysis=analysis))
     print(out)

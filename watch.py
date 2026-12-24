@@ -44,7 +44,7 @@ def main(argv):
                     calc = engine.available()
                     # Show the new stats right away, then add priorities once PoB has measured them
                     OUT.write_text(build_page(xml, live_note=note,
-                                              analysis="Measuring every item in PoB's engine… (about 20 seconds)" if calc else None))
+                                              analysis="Measuring items, passives and gems in PoB's engine… (about 1–2 minutes)" if calc else None))
                     print(note)
                     if calc:
                         OUT.write_text(build_page(xml, live_note=note, analysis=analyse_all(xml)))

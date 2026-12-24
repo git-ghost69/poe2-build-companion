@@ -7,8 +7,8 @@ label (works / minor / no effect / hurts / utility) and each item a verdict (kee
 
 Usage:  python3 items_report.py builds/mybuild.txt
 """
+import re
 import sys
-import xml.etree.ElementTree as ET
 
 import engine
 from pob_decode import load_xml
@@ -22,13 +22,13 @@ OTHER_SKILL_WORDS = ("Spell", "Cast Speed", "Projectile", "Damage")  # helps ski
 WORKS, MINOR, NONE, HURTS = 1.0, 0.2, 0.2, -1.0  # % thresholds
 
 
-def loss(base, new, side):
-    """(defence loss %, damage loss %) when going from base to new. Positive = build got worse."""
-    d = [1 - new["player"][f"{t}MaximumHitTaken"] / base["player"][f"{t}MaximumHitTaken"]
-         for t in HIT_TYPES if base["player"].get(f"{t}MaximumHitTaken")]
+def loss(base, new):
+    """(defence loss %, damage loss %) going from base to new (engine snapshots). Positive = worse.
+
+    Defence: the hit type that changes most. Damage: total DPS of every skill the build runs."""
+    d = [1 - new["hits"][k] / base["hits"][k] for k in base["hits"] if base["hits"].get(k)]
     defence = (max(d) if max(d) > 0 else min(d)) * 100 if d else 0.0
-    b, n = base[side].get("CombinedDPS", 0), new[side].get("CombinedDPS", 0)
-    damage = (1 - n / b) * 100 if b else 0.0
+    damage = (1 - new["dps"] / base["dps"]) * 100 if base["dps"] else 0.0
     return defence, damage
 
 
@@ -40,25 +40,29 @@ def label(defence, damage, text):
         return "hurts"
     if v >= MINOR:
         return "minor"
+    if text.startswith(("Minions have", "Minions Revive", "Minions gain")) and any(
+            w in text for w in ("Resist", "Life", "Revive", "Armour", "Evasion", "Energy Shield", "Block")):
+        return "minion survival"  # keeps minions alive; PoB's numbers here only track your own survival
     if "Spirit" in text:
         return "surplus"      # you have spare spirit; matters once you reserve more
     if any(w in text for w in OTHER_SKILL_WORDS) and "Attack" not in text:
-        return "other skill"  # helps a skill other than the main one, which is all PoB measures here
+        return "other skill"  # damage for skills you don't use (yet)
+    if re.fullmatch(r"\+\d+ to (Strength|Dexterity|Intelligence|all Attributes)", text):
+        return "attribute"  # no damage/defence, but may be holding up a gem or gear requirement
     return "utility" if any(w in text for w in UTILITY_WORDS) else "no effect"
 
 
-def analyse(xml):
-    root = ET.fromstring(xml)
-    side = "minion" if root.find(".//MinionStat") is not None else "player"
-    data = engine.item_report(xml)
+def analyse(xml, data=None):
+    """data: engine.full_report(xml) if already run (it also has the tree and gem results)."""
+    data = data or engine.full_report(xml)
     base = data["base"]
     report = []
     for it in data["items"]:
         rarity = it["rarity"].title()
-        item_def, item_dmg = loss(base, it["unequipped"], side)
+        item_def, item_dmg = loss(base, it["unequipped"])
         mods = []
         for m in it["mods"]:
-            d, g = loss(base, m["result"], side)
+            d, g = loss(base, m["result"])
             mods.append({"text": m["text"], "kind": m["kind"], "affix": m["affix"],
                          "defence": d, "damage": g, "label": label(d, g, m["text"])})
         report.append(verdict(it["slot"], it["name"].replace(", ", " — "), rarity, item_def, item_dmg, mods,
@@ -69,8 +73,8 @@ def analyse(xml):
 
 
 def verdict(slot, name, rarity, item_def, item_dmg, mods, open_slots):
-    works = [m for m in mods if m["label"] in ("works", "minor", "utility", "surplus", "other skill")]
-    dead = [m for m in mods if m["label"] in ("no effect", "hurts") and m["kind"] == "explicit"]
+    works = [m for m in mods if m["label"] in ("works", "minor", "utility", "surplus", "other skill", "minion survival")]
+    dead = [m for m in mods if m["label"] in ("no effect", "hurts", "attribute") and m["kind"] == "explicit"]
     value = max(item_def, item_dmg)
     if rarity == "Unique":
         v = "keep" if value >= 3 else "replace"
@@ -86,6 +90,19 @@ def verdict(slot, name, rarity, item_def, item_dmg, mods, open_slots):
     return {"slot": slot, "name": name, "rarity": rarity, "defence": item_def, "damage": item_dmg,
             "verdict": v, "why": why, "mods": mods, "open_prefixes": open_slots[0], "open_suffixes": open_slots[1],
             "would_lose": [m["text"] for m in works]}
+
+
+def upgrade_rule(item, priorities):
+    """How to recognise a better item for this slot: what it must keep, what makes it better, what to ignore."""
+    keep = [m["text"] for m in item["mods"] if m["label"] in ("works", "minor")]
+    ignore = [m["text"] for m in item["mods"] if m["label"] in ("no effect", "hurts", "other skill")]
+    short = lambda label: re.sub(r"^\+?\d+%? ", "", label).replace("resistance", "res").replace("maximum ", "")
+    wanted = [short(r["label"]) for r in (priorities or {}).get("defence", [])[:3] if r["gain"] >= 3]
+    wanted += [short(r["label"]) for r in (priorities or {}).get("offence", [])[:1] if r["gain"] >= 3]
+    lost = max(item["defence"], item["damage"])
+    worth = (f"Worth {item['defence']:.0f}% of your toughness, {item['damage']:.0f}% of your damage."
+             if lost >= 1 else "Adds almost nothing right now.")
+    return {"keep": keep, "wanted": wanted, "ignore": ignore, "worth": worth, "easy": item["verdict"] == "replace"}
 
 
 def main(argv):
