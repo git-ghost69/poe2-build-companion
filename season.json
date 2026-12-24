@@ -1,0 +1,8 @@
+{
+  "_note": "Per-season numbers. Update this file each new league/patch instead of changing the code.",
+  "season": "current league — set the patch name here",
+  "resist_cap": 75,
+  "chaos_resist_target": 0,
+  "_life_note": "rough rule-of-thumb minimum life+ES by level, tune as you learn",
+  "life_by_level": [[30, 700], [50, 1200], [70, 2200], [90, 3500]]
+}

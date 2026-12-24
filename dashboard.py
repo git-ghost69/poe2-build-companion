@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Build a one-page HTML dashboard from a Path of Building (PoE2) export.
+
+Usage:
+  python3 dashboard.py builds/mybuild.txt          # writes builds/mybuild.html
+  python3 dashboard.py builds/mybuild.txt --open   # ...and opens it in the browser
+"""
+import json
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from html import escape
+from pathlib import Path
+
+from pob_decode import HERE, checks, fmt, load_xml, parse_item, stats
+
+DEF_WORDS = ("maximum Life", "maximum Energy Shield", "Resistance", "all Elemental")
+ARMOUR_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt")
+
+
+def compact(n):
+    n = float(n)
+    if abs(n) >= 10_000:
+        return f"{n / 1000:.1f}K"
+    return fmt(n)
+
+
+def tile(label, value, sub=""):
+    return (f'<div class="tile"><div class="t-label">{escape(label)}</div>'
+            f'<div class="t-value">{escape(value)}</div>'
+            f'{f"<div class=t-sub>{escape(sub)}</div>" if sub else ""}</div>')
+
+
+def status_for(value, cap):
+    if value >= cap:
+        return "good", "✓", "capped"
+    if value >= cap - 25:
+        return "warning", "!", f"{fmt(cap - value)}% short"
+    return "critical", "✕", f"{fmt(cap - value)}% short"
+
+
+def resist_row(name, value, cap, scale_max):
+    st, icon, note = status_for(value, cap) if name != "Chaos" else (
+        ("good", "✓", "not negative") if value >= 0 else ("critical", "✕", "negative"))
+    width = max(0.0, min(value, scale_max)) / scale_max * 100
+    cap_pos = cap / scale_max * 100
+    tip = f"{name} resistance {fmt(value)}% (cap {cap}%) — {note}"
+    return (f'<div class="meter-row" title="{escape(tip)}" tabindex="0">'
+            f'<div class="m-name">{name}</div>'
+            f'<div class="m-track"><div class="m-fill {st}" style="width:{width:.1f}%"></div>'
+            f'<div class="m-cap" style="left:{cap_pos:.1f}%"></div></div>'
+            f'<div class="m-fig"><span class="badge {st}">{icon}</span> {fmt(value)}% '
+            f'<span class="muted">{escape(note)}</span></div></div>')
+
+
+def spirit_meter(total, free):
+    used = total - free
+    pct = used / total * 100 if total else 0
+    st = "critical" if free < 0 else "accent"
+    return (f'<div class="tile wide" title="Spirit: {fmt(used)} reserved of {fmt(total)}, {fmt(free)} free" tabindex="0">'
+            f'<div class="t-label">Spirit</div><div class="t-value">{fmt(free)} <span class="muted small">free of {fmt(total)}</span></div>'
+            f'<div class="m-track thin"><div class="m-fill {st}" style="width:{min(pct, 100):.1f}%"></div></div>'
+            f'<div class="t-sub">{fmt(used)} reserved</div></div>')
+
+
+def build_page(xml, live_note=""):
+    root = ET.fromstring(xml)
+    season = json.loads((HERE / "season.json").read_text())
+    b = root.find("Build").attrib
+    p, m = stats(root, "PlayerStat"), stats(root, "MinionStat")
+    cap = season["resist_cap"]
+    asc = b.get("ascendClassName")
+    title = f"{b.get('className')}{' · ' + asc if asc and asc != 'None' else ''} — level {b.get('level')}"
+    pen = root.find(".//Input[@name='resistancePenalty']")
+    pen_txt = f"{pen.get('number')}%" if pen is not None else "PoB default"
+    tree = root.find(".//Spec/URL")
+    tree_url = tree.text.strip() if tree is not None and tree.text else ""
+
+    # Warnings
+    flags = checks(b, p, m, season)
+    flag_html = "".join(f'<li><span class="badge critical">!</span> {escape(f)}</li>' for f in flags) \
+        or '<li><span class="badge good">✓</span> No automatic warnings</li>'
+
+    # Headline tiles
+    tiles = [tile("Life", compact(p.get("Life", 0))),
+             tile("Energy shield", compact(p.get("EnergyShield", 0))),
+             tile("Mana", compact(p.get("Mana", 0))),
+             spirit_meter(p.get("Spirit", 0), p.get("SpiritUnreserved", 0)),
+             tile("Effective HP", compact(p.get("TotalEHP", 0))),
+             tile("Armour", compact(p.get("Armour", 0))),
+             tile("Evasion", compact(p.get("Evasion", 0)))]
+    if m:
+        tiles.append(tile("Main minion DPS", compact(m.get("CombinedDPS", 0)),
+                          f"{compact(m.get('Life', 0))} minion life"))
+    else:
+        tiles.append(tile("Main skill DPS", compact(p.get("CombinedDPS", 0))))
+
+    # Resists
+    scale = cap + 15
+    res_rows = "".join(resist_row(n, p.get(f"{n}Resist", 0), cap, scale) for n in ("Fire", "Cold", "Lightning", "Chaos"))
+    hits = "".join(tile(f"Max {k.lower()} hit", compact(p.get(f"{k}MaximumHitTaken", 0)))
+                   for k in ("Physical", "Fire", "Cold", "Lightning", "Chaos") if f"{k}MaximumHitTaken" in p)
+
+    # Skills
+    skill_cards = []
+    sset = root.find("Skills/SkillSet") if root.find("Skills/SkillSet") is not None else root.find("Skills")
+    for sk in sset.iter("Skill"):
+        gems = [g for g in sk.iter("Gem") if g.get("nameSpec")]
+        if not gems:
+            continue
+        main, sup = gems[0], gems[1:]
+        src = sk.get("slot") or (sk.get("source") or "").split(":")[0] or "socketed"
+        q = main.get("quality")
+        sups = "".join(f"<li>{escape(g.get('nameSpec'))}</li>" for g in sup) or '<li class="muted">no supports</li>'
+        skill_cards.append(
+            f'<div class="card"><div class="c-head"><b>{escape(main.get("nameSpec"))}</b>'
+            f'<span class="muted small">level {main.get("level")}{", " + q + "% quality" if q not in (None, "0") else ""}</span></div>'
+            f'<div class="muted small">from {escape(src)}</div><ul class="sups">{sups}</ul></div>')
+
+    # Gear
+    items = {i.get("id"): i for i in root.iter("Item")}
+    gear_cards = []
+    iset = root.find("Items/ItemSet")
+    for slot in (iset.iter("Slot") if iset is not None else []):
+        it = items.get(slot.get("itemId"))
+        if it is None:
+            continue
+        rarity, name, base, mods = parse_item(it.text or "")
+        sname = slot.get("name")
+        def_mods = [x for x in mods if any(w in x for w in DEF_WORDS) and not x.startswith(("Minions", "Allies"))]
+        note = ""
+        if sname in ARMOUR_SLOTS and not any("Resistance" in x for x in mods):
+            note = '<div class="slot-note"><span class="badge warning">!</span> no resistances</div>'
+        mod_li = "".join(f'<li class="{"def" if x in def_mods else ""}">{escape(x)}</li>' for x in mods)
+        base_txt = " · ".join(escape(x) for x in base if not x.startswith(("Rune", "Sockets")))
+        gear_cards.append(
+            f'<div class="card"><div class="c-head"><span class="slot">{escape(sname)}</span>'
+            f'<span class="rarity r-{rarity.lower()}">{escape(rarity)}</span></div>'
+            f'<b>{escape(name)}</b><div class="muted small">{base_txt}</div>{note}<ul class="mods">{mod_li}</ul></div>')
+
+    tree_link = f'<a href="{escape(tree_url)}" target="_blank" rel="noopener">Open passive tree ↗</a>' if tree_url else ""
+    return TEMPLATE.format(
+        title=escape(title), penalty=escape(pen_txt), season=escape(season["season"]), cap=cap,
+        flags=flag_html, tiles="".join(tiles), resists=res_rows, hits=hits,
+        skills="".join(skill_cards), gear="".join(gear_cards), tree_link=tree_link,
+        live=('<meta http-equiv="refresh" content="3">' if live_note else ""),
+        live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else ""))
+
+
+TEMPLATE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title>{live}
+<style>
+:root {{ --bg:#111214; --surface:#191919; --line:#2a2b2e; --ink:#efefef; --ink2:#9c9c9c; --accent:#3d8bfd; --track:#2b3440;
+  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d; --def:#53c556; }}
+@media (prefers-color-scheme: light) {{ :root {{ --bg:#f4f4f5; --surface:#fff; --line:#e3e3e6; --ink:#191919; --ink2:#666;
+  --track:#dde7f5; --def:#006c10; }} }}
+* {{ box-sizing:border-box }}
+body {{ margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif }}
+main {{ max-width:1200px; margin:0 auto; padding:24px }}
+h1 {{ font-size:24px; margin:0 }} h2 {{ font-size:15px; margin:28px 0 10px; color:var(--ink2); font-weight:600; letter-spacing:.02em }}
+.top {{ display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px }}
+a {{ color:var(--accent) }} .muted {{ color:var(--ink2) }} .small {{ font-size:12px }}
+.panel {{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px 16px }}
+.flags ul {{ list-style:none; margin:0; padding:0; display:grid; gap:6px }}
+.badge {{ display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; font-size:11px; font-weight:700; color:#fff }}
+.badge.good {{ background:var(--good) }} .badge.warning {{ background:var(--warning); color:#0b0b0b }} .badge.critical {{ background:var(--critical) }}
+.tiles {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px }}
+.tile {{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px }}
+.tile.wide {{ grid-column:span 2 }}
+.t-label {{ color:var(--ink2); font-size:12px }} .t-value {{ font-size:22px; font-weight:600 }} .t-sub {{ color:var(--ink2); font-size:12px }}
+.meter-row {{ display:grid; grid-template-columns:90px 1fr 230px; gap:12px; align-items:center; padding:6px 0 }}
+.meter-row:focus {{ outline:2px solid var(--accent); outline-offset:2px; border-radius:4px }}
+.m-track {{ position:relative; height:12px; background:var(--track); border-radius:6px }}
+.m-track.thin {{ height:8px; margin:6px 0 4px }}
+.m-fill {{ height:100%; border-radius:6px }}
+.m-fill.good {{ background:var(--good) }} .m-fill.warning {{ background:var(--warning) }} .m-fill.critical {{ background:var(--critical) }} .m-fill.accent {{ background:var(--accent) }}
+.m-cap {{ position:absolute; top:-4px; bottom:-4px; border-left:1.5px dashed var(--ink2) }}
+.cards {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px }}
+.card {{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px }}
+.c-head {{ display:flex; justify-content:space-between; gap:8px; align-items:baseline; margin-bottom:2px }}
+.slot {{ font-size:12px; color:var(--ink2); text-transform:uppercase; letter-spacing:.05em }}
+.rarity {{ font-size:11px; padding:1px 7px; border-radius:9px; border:1px solid var(--line) }}
+.r-unique {{ border-color:#c07a2c }} .r-rare {{ border-color:#c9b23a }} .r-magic {{ border-color:#5b7fd6 }}
+ul.mods, ul.sups {{ margin:8px 0 0; padding-left:18px }} ul.mods li {{ margin:2px 0 }}
+li.def {{ color:var(--def) }}
+.slot-note {{ margin-top:6px; font-size:12px }}
+.live {{ color:var(--good); margin-bottom:6px }}
+.legend {{ font-size:12px; color:var(--ink2); margin-top:6px }}
+@media (max-width:640px) {{ .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
+</style></head>
+<body><main>
+{live_note}<div class="top"><h1>{title}</h1><div class="muted small">{tree_link}</div></div>
+<div class="muted small">Season data: {season} · resist penalty in PoB: {penalty} (numbers below include it)</div>
+
+<h2>WARNINGS</h2>
+<div class="panel flags"><ul>{flags}</ul></div>
+
+<h2>OVERVIEW</h2>
+<div class="tiles">{tiles}</div>
+
+<h2>RESISTANCES</h2>
+<div class="panel">{resists}
+<div class="legend">Dashed line = {cap}% cap. Hover or focus a row for details.</div></div>
+
+<h2>BIGGEST HIT YOU CAN SURVIVE</h2>
+<div class="tiles">{hits}</div>
+
+<h2>SKILLS</h2>
+<div class="cards">{skills}</div>
+
+<h2>GEAR</h2>
+<div class="legend">Green lines = life, energy shield or resistance mods.</div>
+<div class="cards" style="margin-top:8px">{gear}</div>
+</main></body></html>
+"""
+
+
+def main(argv):
+    args = [a for a in argv[1:] if a != "--open"]
+    if not args:
+        print(__doc__)
+        return 1
+    src = Path(args[0])
+    out = src.with_suffix(".html") if src.suffix != ".html" else src.with_name(src.stem + "-dash.html")
+    out.write_text(build_page(load_xml(args[0])))
+    print(out)
+    if "--open" in argv:
+        subprocess.Popen(["xdg-open", str(out)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
