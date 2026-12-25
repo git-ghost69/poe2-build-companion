@@ -59,9 +59,14 @@ def lan_address():
 
 
 def serve():
-    server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Page)
+    """Start the phone server; False if another watcher already has the port."""
+    try:
+        server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Page)
+    except OSError:
+        return False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print(f"On your phone (same Wi-Fi): http://{lan_address()}:{PORT}")
+    return True
 
 
 def newest(folder):
@@ -74,8 +79,13 @@ def main(argv):
     if not folder.is_dir():
         print(f"No such folder: {folder}")
         return 1
+    if not serve():
+        # Already running (e.g. the desktop shortcut clicked twice): just show that one's page
+        print(f"The live dashboard is already running: opening http://localhost:{PORT}")
+        subprocess.Popen(["xdg-open", f"http://localhost:{PORT}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(3)
+        return 0
     print(f"Watching {folder}  →  {OUT}   (Ctrl+C to stop)")
-    serve()
     seen, opened = None, False
     while True:
         f = newest(folder)
