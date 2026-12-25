@@ -82,7 +82,7 @@ def main(argv):
     if not serve():
         # Already running (e.g. the desktop shortcut clicked twice): just show that one's page
         print(f"The live dashboard is already running: opening http://localhost:{PORT}")
-        subprocess.Popen(["xdg-open", f"http://localhost:{PORT}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(["xdg-open", f"http://localhost:{PORT}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         time.sleep(3)
         return 0
     print(f"Watching {folder}  →  {OUT}   (Ctrl+C to stop)")
@@ -112,7 +112,7 @@ def main(argv):
                     print(f"Could not read {f.name} yet: {e}")
                     seen = None
                 if not opened:
-                    subprocess.Popen(["xdg-open", str(OUT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.Popen(["xdg-open", str(OUT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                     opened = True
         time.sleep(2)
 
