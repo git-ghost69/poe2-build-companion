@@ -52,7 +52,17 @@ Grinding Gear Games art, logos, icons or fonts: their terms reserve those, and f
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
-The companion's own code is MIT licensed: see `LICENSE`.
+## Licence
+
+Copyright (C) 2026 git-ghost69
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero
+General Public License as published by the Free Software Foundation, version 3 (see `LICENSE`). It is
+distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. If you run a changed copy as a website, you must offer its visitors your source code.
+
+Versions published before 2026-12-25 were released under the MIT licence. Contributions: see `CONTRIBUTING.md`.
+The site's licences page (`browser/licenses.py`) lists every bundled project and its licence text.
 
 ## Browser version (`browser/`)
 

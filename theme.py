@@ -51,6 +51,7 @@ BASE = """
   --head:'Cinzel','Trajan Pro',Georgia,serif;
   --serif:'Iowan Old Style','Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L','P052',Georgia,serif; }
 * { box-sizing:border-box }
+[hidden] { display:none !important }
 html { background:var(--stone) }
 body { margin:0; color:var(--ink); font:15px/1.5 var(--serif); font-variant-numeric:lining-nums;
   background:radial-gradient(ellipse at 50% 0%, rgba(120,70,30,.16), transparent 60%),

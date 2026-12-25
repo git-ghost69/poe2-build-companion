@@ -13,6 +13,7 @@ cp "$HERE/web/index.html" "$HERE/web/app.js" "$HERE/web/worker.js" "$SITE/"
 python3 "$HERE/pack.py" "$SITE/engine.pack.gz"
 # The paste page shares the dashboard's look (theme.py): stone, parchment, gold headings, embers
 (cd "$ROOT" && python3 -c "import theme; open('$SITE/theme.css','w').write(theme.css(dashboard=False)); open('$SITE/embers.js','w').write(theme.EMBERS_JS)")
+python3 "$HERE/licenses.py" "$SITE/licenses.html"   # every bundled project's licence
 # The companion's own Python, unchanged, plus the page's glue
 PY=(dashboard.py pob_decode.py priorities.py items_report.py tree_report.py gems_report.py crafting.py summary.py theme.py season.json assets/cinzel.woff2)
 for f in "${PY[@]}"; do cp "$ROOT/$f" "$SITE/py/$f"; done
