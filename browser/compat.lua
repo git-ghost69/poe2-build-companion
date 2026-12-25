@@ -1,4 +1,5 @@
--- LuaJIT compatibility for PUC Lua 5.2 (taken from pob-web's boot.lua), then run the real script.
+-- LuaJIT compatibility for PUC Lua 5.2 (shims taken from pob-web's boot.lua, MIT,
+-- Copyright (c) 2024 Koji AGAWA, github.com/atty303/pob-web), then run the real script.
 unpack = unpack or table.unpack
 loadstring = loadstring or load
 bit = {

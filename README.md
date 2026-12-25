@@ -3,6 +3,9 @@
 Point it at a Path of Exile 2 build and see where it's weak. Reusable each season: update `season.json`
 (and PoB itself), not the code.
 
+**Try it in your browser:** https://git-ghost69.github.io/poe2-build-companion/ (paste a Path of Building
+build code; nothing is uploaded).
+
 ## Tools
 
 | Command | What it does |
@@ -36,6 +39,16 @@ New season: download the new PoB release, re-clone `vendor/` at the matching tag
 The calculation engine is [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2),
 MIT licensed, © David Gowor and contributors. It's used unmodified from `vendor/`.
 
+The browser version also uses:
+- [pob-web](https://github.com/atty303/pob-web) (MIT): its patched Lua 5.2 ([atty303/lua](https://github.com/atty303/lua),
+  based on [Lua](https://www.lua.org), MIT) and the LuaJIT compatibility shims that `browser/compat.lua` starts from.
+- [luautf8](https://github.com/starwing/luautf8) (MIT).
+- [Pyodide](https://pyodide.org) (MPL 2.0), loaded from the jsDelivr CDN.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+The companion's own code is MIT licensed: see `LICENSE`.
+
 ## Browser version (`browser/`)
 
 The same analysis as a static web page: paste a PoB build code, get the dashboard. Everything runs in the
@@ -55,3 +68,5 @@ python3 -m http.server -d browser/site 8770   # open http://localhost:8770
 - **Speed:** about 4 minutes for the Witch build with one worker (first results after about 1 minute);
   each engine run peaks near 1.5 GB, so two workers run at once only when the browser reports 8 GB+ of
   memory (`?workers=2` forces it). Results match the laptop tool.
+- **Publishing:** `.github/workflows/pages.yml` rebuilds the site and publishes it on GitHub Pages on every
+  push to `main`. New season: bump `POB_TAG` there (and `season.json`).
