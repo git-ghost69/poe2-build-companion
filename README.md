@@ -46,10 +46,13 @@ The browser version also uses:
   based on [Lua](https://www.lua.org), MIT) and the LuaJIT compatibility shims that `browser/compat.lua` starts from.
 - [luautf8](https://github.com/starwing/luautf8) (MIT).
 - [Pyodide](https://pyodide.org) (MPL 2.0), loaded from the jsDelivr CDN.
-- [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Alegreya](https://github.com/huertatipografica/Alegreya) fonts
+- [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), [Silkscreen](https://github.com/googlefonts/silkscreen) and
+  [Alegreya](https://github.com/huertatipografica/Alegreya) fonts
   (SIL Open Font License 1.1, `assets/OFL-*.txt`), embedded in the pages.
 
-The look (`theme.py`: stone, parchment, gold headings, embers) and the emblem (`assets/emblem.svg`) are original. It uses no
+The look (`theme.py`: a retro pixel dungeon) and the pixel art (`pixelart.py`: knight, sorcerer, undead, bonfire,
+torch, tome emblem) are original, drawn from scratch in colours from the [Rosy 42](https://lospec.com/palette-list/rosy-42)
+palette by PineappleOnPizza. No other game's characters or sprites are copied. It uses no
 Grinding Gear Games art, logos, icons or fonts: their terms reserve those, and fan tools mustn't look official.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
@@ -87,6 +90,7 @@ python3 -m http.server -d browser/site 8770   # open http://localhost:8770
   memory (`?workers=2` forces it). Results match the laptop tool.
 - **Example build:** `tools/make_example.py` measures `examples/infernalist-60.xml` (its import ID removed) once and
   saves the results; `build_site.sh` draws them in the current look as `example.html`. Rerun it each season.
-- **Look:** `theme.py` (shared with the laptop and phone dashboards), `assets/` (emblem, fonts, share card).
+- **Look:** `theme.py` and `pixelart.py` (shared with the laptop and phone dashboards), `assets/` (fonts, emblem, share card;
+  redraw with `tools/make_art.py`).
 - **Publishing:** `.github/workflows/pages.yml` rebuilds the site and publishes it on GitHub Pages on every
   push to `main`. New season: bump `POB_TAG` there (and `season.json`).

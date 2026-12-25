@@ -19,82 +19,78 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="theme.css">
 <style>
-  header { position:relative; z-index:1; max-width:780px; margin:46px auto 18px; padding:54px 34px 26px; text-align:center }
-  .frame { border:1px solid var(--gold-lo); outline:1px solid rgba(141,106,46,.45); outline-offset:-7px;
-    box-shadow:inset 0 1px 0 rgba(255,220,160,.07), 0 10px 40px rgba(0,0,0,.6) }
-  .emblem { position:absolute; left:50%; top:-40px; width:76px; height:89px; margin-left:-38px;
-    filter:drop-shadow(0 4px 10px rgba(0,0,0,.8)) drop-shadow(0 0 18px rgba(230,120,30,.25)) }
-  h1 { font-size:44px; font-weight:700; letter-spacing:.07em; margin:0; line-height:1.1 }
-  .sub { font:600 13px var(--head); letter-spacing:.28em; color:var(--gold-lo); margin:8px 0 18px; text-transform:uppercase }
-  .lead { color:var(--ink2); max-width:560px; margin:0 auto; font-size:17px }
-  textarea { display:block; width:100%; height:80px; margin:22px 0 0; padding:11px 13px; resize:vertical; color:var(--ink);
-    background:rgba(0,0,0,.45); border:1px solid var(--line); border-radius:2px; box-shadow:inset 0 2px 8px rgba(0,0,0,.7);
+  header { position:relative; z-index:1; max-width:800px; margin:30px auto 0; padding:22px 34px 24px; text-align:center }
+  .emblem { display:block; width:96px; height:96px; margin:0 auto 6px; image-rendering:pixelated;
+    filter:drop-shadow(4px 4px 0 rgba(0,0,0,.6)) drop-shadow(0 0 22px rgba(255,137,51,.35)) }
+  h1 { font-size:54px; font-weight:700; letter-spacing:.03em; margin:0; line-height:1 }
+  .sub { font:700 16px var(--head); letter-spacing:.14em; color:var(--gold-lo); margin:10px 0 16px; text-transform:uppercase; text-shadow:2px 2px 0 #000 }
+  .lead { color:var(--ink2); max-width:560px; margin:0 auto; font-size:18px }
+  textarea { display:block; width:100%; height:84px; margin:20px 0 0; padding:9px 12px; resize:vertical; color:var(--ink);
+    border:6px solid transparent; border-image:var(--inset) 2 / 6px stretch; background:#0b0d18 padding-box;
     font:12px/1.4 ui-monospace,monospace }
-  textarea::placeholder { color:var(--ink2); font:15px var(--serif) }
-  textarea:focus { border-color:var(--gold); outline:none; box-shadow:inset 0 2px 8px rgba(0,0,0,.7), 0 0 0 1px var(--gold-lo), 0 0 16px rgba(214,140,50,.2) }
-  .row { display:flex; justify-content:center; align-items:center; gap:14px; margin-top:18px; flex-wrap:wrap }
-  button { font:700 15px var(--head); letter-spacing:.2em; text-transform:uppercase; color:var(--gold-hi); padding:12px 40px; cursor:pointer;
-    background:linear-gradient(180deg,#3a2c1c,#1d1610); border:1px solid var(--gold-lo); border-radius:2px;
-    box-shadow:inset 0 1px 0 rgba(255,220,150,.18), inset 0 -2px 6px rgba(0,0,0,.6), 0 3px 10px rgba(0,0,0,.6);
-    text-shadow:0 1px 0 #000, 0 0 10px rgba(240,170,70,.35); transition:box-shadow .2s, color .2s, border-color .2s }
-  button:hover:not(:disabled), button:focus-visible { color:#fff3d0; border-color:var(--gold);
-    box-shadow:inset 0 1px 0 rgba(255,220,150,.25), inset 0 -2px 6px rgba(0,0,0,.6), 0 0 18px rgba(230,120,30,.45), 0 3px 10px rgba(0,0,0,.6) }
-  button:disabled { opacity:.45; cursor:default }
-  button.quiet { font-size:12px; padding:10px 20px; letter-spacing:.14em; color:var(--gold); background:transparent; box-shadow:none; text-shadow:none }
-  #status { margin-top:12px; font-size:15px; color:var(--ink2); white-space:pre-wrap; min-height:1.5em }
-  #status.error { color:#ef6a5c }
+  textarea::placeholder { color:var(--ink2); font:16px var(--serif) }
+  textarea:focus { outline:3px solid var(--gold); outline-offset:2px }
+  .row { display:flex; justify-content:center; align-items:center; gap:16px; margin-top:18px; flex-wrap:wrap }
+  button { font:700 20px var(--head); letter-spacing:.08em; text-transform:uppercase; color:#2b1d18; padding:8px 34px; cursor:pointer;
+    border:6px solid transparent; border-image:var(--btn) 2 / 6px stretch; background:linear-gradient(180deg,#ffd76a,#f0b541 55%,#cf752b) padding-box;
+    text-shadow:1px 1px 0 rgba(255,255,255,.4); filter:drop-shadow(4px 4px 0 rgba(0,0,0,.55)); transition:transform .05s steps(1) }
+  button:hover:not(:disabled), button:focus-visible { background:linear-gradient(180deg,#fff0a0,#ffd76a 55%,#f0b541) padding-box; outline:none }
+  button:active:not(:disabled) { transform:translate(3px,3px); filter:drop-shadow(1px 1px 0 rgba(0,0,0,.55)) }
+  button:disabled { filter:grayscale(.8) brightness(.6); cursor:default }
+  button.quiet { font-size:15px; padding:6px 18px; color:var(--gold); background:#1b1e33 padding-box; border-image:var(--btn2) 2 / 6px stretch; text-shadow:2px 2px 0 #000 }
+  button.quiet:hover, button.quiet:focus-visible { background:#262a47 padding-box; color:var(--gold-hi) }
+  #status { margin-top:14px; font-size:16px; color:var(--ink2); white-space:pre-wrap; min-height:1.5em }
+  #status.error { color:#ff6b5e }
 
   /* progress while the engine works */
-  .rite { margin:18px auto 0; max-width:520px; text-align:left }
-  .bar { position:relative; height:10px; border:1px solid var(--gold-lo); border-radius:1px; background:rgba(0,0,0,.5); overflow:hidden;
-    box-shadow:inset 0 1px 3px rgba(0,0,0,.8) }
-  .bar i { position:absolute; inset:0 auto 0 0; width:0; transition:width .9s linear;
-    background:linear-gradient(90deg,#7a2a0c,#d9661e 60%,#ffc66d); box-shadow:0 0 12px rgba(255,140,40,.7) }
-  .bar i::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,240,200,.45),transparent);
-    animation:shimmer 2.2s linear infinite; transform:translateX(-100%) }
-  @keyframes shimmer { to { transform:translateX(100%) } }
-  .rite-time { display:flex; justify-content:space-between; font-size:13px; color:var(--ink2); margin:6px 0 8px }
+  .rite { margin:16px auto 0; max-width:540px; text-align:left }
+  .bar { position:relative; height:24px; border:6px solid transparent; border-image:var(--inset) 2 / 6px stretch; background:#0b0d18 padding-box; overflow:hidden }
+  .bar i { position:absolute; inset:0 auto 0 0; width:0; transition:width .9s steps(6);
+    background:repeating-linear-gradient(90deg,#ff8933 0 9px,#e64539 9px 12px); box-shadow:inset 0 3px 0 #ffee83 }
+  .rite-time { display:flex; justify-content:space-between; font:700 14px var(--num); color:var(--ink2); margin:6px 0 8px }
   .rite ol { list-style:none; margin:0; padding:0; display:grid; gap:4px }
-  .rite li { display:flex; align-items:center; gap:10px; color:var(--ink2); font-size:15px }
-  .rite li::before { content:""; width:9px; height:9px; transform:rotate(45deg); border:1px solid var(--gold-lo); flex:none }
+  .rite li { display:flex; align-items:center; gap:10px; color:var(--ink2); font-size:16px }
+  .rite li::before { content:""; width:10px; height:10px; border:2px solid #4c5378; background:#0b0d18; flex:none }
   .rite li.now { color:var(--ink) }
-  .rite li.now::before { background:#ff9a3c; border-color:#ffc66d; box-shadow:0 0 10px #ff8a2a; animation:flicker 1.1s ease-in-out infinite alternate }
+  .rite li.now::before { background:#ff8933; border-color:#ffee83; animation:flicker .5s steps(2) infinite }
   .rite li.done { color:var(--gold) }
-  .rite li.done::before { background:var(--gold); border-color:var(--gold-hi) }
-  @keyframes flicker { from { opacity:.55 } to { opacity:1 } }
-  @media (prefers-reduced-motion: reduce) { .bar i::after, .rite li.now::before { animation:none } .bar i { transition:none } }
+  .rite li.done::before { background:var(--gold); border-color:#ffee83 }
+  @keyframes flicker { 50% { background:#e64539 } }
+  @media (prefers-reduced-motion: reduce) { .rite li.now::before { animation:none } .bar i { transition:none } }
+
+  .corridor { max-width:none; margin-top:30px }
 
   /* how it works */
-  .guide { position:relative; z-index:1; max-width:980px; margin:34px auto 10px; padding:0 24px }
-  .guide h2 { font:600 15px var(--head); letter-spacing:.16em; color:var(--gold); margin:0 0 16px; text-transform:uppercase }
-  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:14px }
-  .step { padding:20px 22px }
-  .step b { display:flex; align-items:center; font:700 15px var(--head); letter-spacing:.06em; color:var(--gold); margin-bottom:8px }
-  .step b span { display:inline-grid; place-items:center; width:24px; height:24px; margin:0 12px 0 2px; border:1px solid var(--gold-lo);
-    transform:rotate(45deg); font-size:13px; flex:none } .step b span em { transform:rotate(-45deg); font-style:normal }
+  .guide { position:relative; z-index:1; max-width:1000px; margin:34px auto 10px; padding:0 24px }
+  .guide h2 { font:700 18px var(--head); letter-spacing:.12em; color:var(--gold); margin:0 0 18px; text-transform:uppercase; text-shadow:2px 2px 0 #000 }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
+  .step { padding:14px 18px }
+  .step b { display:flex; align-items:center; gap:12px; font:700 18px var(--head); color:var(--gold); margin-bottom:8px; text-shadow:2px 2px 0 #000 }
+  .step b span { display:inline-grid; place-items:center; width:30px; height:30px; flex:none; color:#2b1d18; text-shadow:none;
+    font:700 15px var(--num); background:#f0b541; box-shadow:inset -3px -3px 0 #cf752b, inset 3px 3px 0 #ffee83 }
   .step p { margin:0; color:var(--ink2) }
-  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px }
-  .fact { padding:16px 22px; font-size:15px }
-  .fact strong { font-family:var(--head); letter-spacing:.04em }
+  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:16px }
+  .fact { padding:12px 18px; font-size:16px }
+  .fact strong { font-family:var(--head); font-size:17px }
 
   iframe { position:relative; z-index:1; display:block; width:100%; height:100vh; border:0 }
-  .divider { position:relative; z-index:1; max-width:1150px; margin:8px auto 0; padding:0 24px }
-  footer { position:relative; z-index:1; max-width:760px; margin:0 auto; padding:22px 24px 36px; text-align:center; font-size:14px }
+  .divider { position:relative; z-index:1; max-width:1150px; margin:18px auto 0; padding:0 24px }
+  footer { position:relative; z-index:1; max-width:760px; margin:0 auto; padding:22px 24px 36px; text-align:center; font-size:15px }
   @media (max-width:760px) { .steps, .facts { grid-template-columns:1fr } }
   @media (max-width:640px) {
-    header { margin:50px 12px 12px; padding:50px 16px 20px }
-    h1 { font-size:31px } .sub { font-size:11px; letter-spacing:.2em } .lead { font-size:16px }
-    textarea { font-size:16px; height:88px }  /* 16px stops phones zooming in when you tap it */
-    .row { flex-direction:column; align-items:stretch } button { padding:14px }
-    .guide { padding:0 12px } footer { padding:16px 16px 30px }
+    header { margin:16px 10px 0; padding:16px 14px 18px }
+    .emblem { width:72px; height:72px } h1 { font-size:36px } .sub { font-size:13px; letter-spacing:.08em } .lead { font-size:16px }
+    textarea { font-size:16px; height:90px }  /* 16px stops phones zooming in when you tap it */
+    .row { flex-direction:column; align-items:stretch } button { padding:10px }
+    .corridor { margin-top:20px; height:140px } .guide { padding:0 12px } footer { padding:16px 16px 30px }
   }
 </style>
 </head>
 <body>
-<header class="slab frame">
+<header class="frame">
   <img class="emblem" src="emblem.svg" alt="">
   <h1 class="gold">Tome of Exile</h1>
-  <div class="sub">Build advice for Path of Exile 2</div>
+  <div class="sub">Build advice for Path of Exile <span class="num">2</span></div>
   <div class="lead">Paste a Path of Building code to see what's working, what isn't, and what to change next.</div>
   <textarea id="code" aria-label="Path of Building build code" placeholder="In Path of Building: Import/Export Build → Generate → Copy, then paste here" spellcheck="false"></textarea>
   <div class="row"><button id="go" disabled>Analyse</button><button id="example" class="quiet">Try an example build</button></div>
@@ -111,6 +107,8 @@
     </ol>
   </div>
 </header>
+
+<div class="corridor" aria-hidden="true"><canvas class="scene"></canvas></div>
 
 <section class="guide" id="guide">
   <h2 class="ornament">How it works</h2>
@@ -133,6 +131,7 @@
   <a href="https://github.com/git-ghost69/poe2-build-companion">source code on GitHub</a> · <a href="licenses.html">Licences</a>.<br>
   This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</footer>
 <script src="embers.js"></script>
+<script src="scene.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

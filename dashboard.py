@@ -368,7 +368,7 @@ def build_page(xml, live_note="", analysis=None, banner=""):
         flags=flag_html, tiles="".join(tiles), resists=res_rows, hits=hits,
         skills="".join(skill_cards), gear="".join(gear_cards), tree_link=tree_link,
         story=story, todo=todo_html, detail=detail,
-        style=theme.css(), embers=theme.EMBERS_JS,
+        style=theme.css(), embers=theme.EMBERS_JS, scene=theme.SCENE_JS, corridor=theme.CORRIDOR,
         live=(LIVE_JS if live_note else ""),
         live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else "")
         + (f'<div class="note small">{escape(banner)}</div>' if banner else ""),
@@ -444,7 +444,7 @@ TEMPLATE = """<!DOCTYPE html>
 <div class="legend">Green lines = life, energy shield or resistance mods.</div>
 <div class="cards" style="margin-top:8px">{gear}</div>
 </details>
-</main><script>{embers}</script>{live}</body></html>
+{corridor}</main><script>{embers}</script><script>if (window.top === window) {scene}</script>{live}</body></html>
 """
 
 

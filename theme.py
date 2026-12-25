@@ -1,41 +1,68 @@
-"""The dashboard's look: dark stone, parchment panels, gold serif headings, drifting embers.
+"""The look: a retro pixel dungeon. Brick walls, pixel-bordered windows, parchment scrolls, a pixel font for
+headings, square embers, and an animated corridor where a knight and a sorcerer hold off shambling undead.
 
-All art is original and drawn in code (SVG noise textures, CSS gradients, a canvas for the embers):
-no Grinding Gear Games assets. The emblem (assets/emblem.svg) is original too. Fonts: Cinzel for headings
-and Alegreya for text (both SIL Open Font License, assets/OFL-*.txt), embedded in the page so nothing is
-fetched from elsewhere.
+All art is original and drawn in code (pixelart.py sprites, SVG bricks and borders, canvas animation):
+no Grinding Gear Games assets, and no other game's characters or sprites. Colours lean on the Rosy 42
+palette by PineappleOnPizza. Fonts: Pixelify Sans for headings, Silkscreen for numbers (its digits are clearer)
+and Alegreya for reading (all SIL Open Font License, assets/OFL-*.txt), embedded so nothing is fetched elsewhere.
 
 Used by dashboard.py (laptop, phone and the website's dashboard) and, through browser/build_site.sh,
-by the website's paste page (theme.css, embers.js).
+by the website's pages (theme.css, embers.js, scene.js).
 """
 import base64
+import random
 from pathlib import Path
 
+import pixelart
+
 ASSETS = Path(__file__).resolve().parent / "assets"
-FONTS = [("Cinzel", "cinzel.woff2"), ("Alegreya", "alegreya.woff2")]
+FONTS = [("Pixelify Sans", "pixelify.woff2"), ("Silkscreen", "silkscreen-bold.woff2"), ("Alegreya", "alegreya.woff2")]
 NAME = "Tome of Exile"
 TAGLINE = "build advice for Path of Exile 2"
 
 
-def _svg(body, size=240):
-    svg = f"<svg xmlns='http://www.w3.org/2000/svg' width='{size}' height='{size}'>{body}</svg>"
+def _uri(svg):
     return "url(\"data:image/svg+xml," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E") + "\")"
 
 
-# Fine grain: light flecks, and dark mottling, for stone
-GRAIN = _svg("<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/>"
-             "<feColorMatrix values='0 0 0 0 1  0 0 0 0 .92  0 0 0 0 .8  0 0 0 .07 0'/></filter>"
-             "<rect width='100%' height='100%' filter='url(#g)'/>")
-MOTTLE = _svg("<filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.01' numOctaves='4' stitchTiles='stitch'/>"
-              "<feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.1 0 0 0 -.42'/></filter>"
-              "<rect width='100%' height='100%' filter='url(#m)'/>", 600)
-# Parchment: brown speckle plus long fibres
-PARCH = _svg("<filter id='p'><feTurbulence type='fractalNoise' baseFrequency='.03 .5' numOctaves='2' stitchTiles='stitch'/>"
-             "<feColorMatrix values='0 0 0 0 .35  0 0 0 0 .24  0 0 0 0 .1  0 0 0 .16 0'/></filter>"
-             "<rect width='100%' height='100%' filter='url(#p)'/>"
-             "<filter id='s'><feTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='2' stitchTiles='stitch'/>"
-             "<feColorMatrix values='0 0 0 0 .3  0 0 0 0 .2  0 0 0 0 .08  0 0 0 .22 0'/></filter>"
-             "<rect width='100%' height='100%' filter='url(#s)'/>")
+def _pixels(w, h, rects, scale):
+    """A crisp pixel-art SVG: rects are (x, y, w, h, colour) in pixel units, drawn `scale` times bigger."""
+    body = "".join(f"<rect x='{x}' y='{y}' width='{rw}' height='{rh}' fill='{c}'/>" for x, y, rw, rh, c in rects)
+    return _uri(f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='{w * scale}' height='{h * scale}' "
+                f"shape-rendering='crispEdges'>{body}</svg>")
+
+
+def _bricks():
+    """A 32 x 16 tile of dungeon bricks (two courses, the second offset), with a few chips and cracks."""
+    mortar, face, top, low = "#0f1120", "#202339", "#2a2e4a", "#191b2d"
+    rects = [(0, 0, 32, 16, mortar)]
+    for row, xs in ((0, (0, 16)), (8, (-8, 8, 24))):
+        for x in xs:
+            x0, w = max(x, 0), min(x + 15, 32) - max(x, 0)
+            rects += [(x0, row, w, 7, face), (x0, row, w, 1, top), (x0, row + 6, w, 1, low)]
+    rnd = random.Random(7)
+    for _ in range(14):  # chips and speckles so the wall isn't flat
+        rects.append((rnd.randrange(32), rnd.randrange(16), 1, 1, rnd.choice(("#2f3454", "#15172a", "#262a44"))))
+    return _pixels(32, 16, rects, 3)
+
+
+def _border(outline, hi, lo):
+    """A pixel window border for border-image: stepped corners, light top-left bevel, dark bottom-right."""
+    grid = [".kkkk.", "khhhhk", "kh..lk", "kh..lk", "kllllk", ".kkkk."]
+    colours = {"k": outline, "h": hi, "l": lo}
+    rects = [(x, y, 1, 1, colours[c]) for y, row in enumerate(grid) for x, c in enumerate(row) if c != "."]
+    return _pixels(6, 6, rects, 1)
+
+
+def _diamond(colour, light):
+    rects = [(2, 0, 1, 1, colour), (1, 1, 3, 1, colour), (0, 2, 5, 1, colour), (1, 3, 3, 1, colour), (2, 4, 1, 1, colour),
+             (2, 2, 1, 1, light)]
+    return _pixels(5, 5, rects, 2)
+
+
+def _arrow(colour):
+    rects = [(0, 0, 1, 5, colour), (1, 1, 1, 3, colour), (2, 2, 1, 1, colour)]
+    return _pixels(3, 5, rects, 2)
 
 
 def font_face():
@@ -54,186 +81,309 @@ def emblem_uri():
     return "data:image/svg+xml;base64," + base64.b64encode(path.read_bytes()).decode() if path.exists() else ""
 
 
-def _corners(color, size=22):
-    """Four filigree corner flourishes as CSS background layers (with their positions and sizes)."""
-    curl = (f"<g fill='none' stroke='{color}' stroke-width='1.3' stroke-linecap='round'>"
-            "<path d='M1.5 23V8Q1.5 1.5 8 1.5H23'/><path d='M5.5 16Q5.5 5.5 16 5.5'/></g>"
-            f"<path d='M9 6.5L11.5 9L9 11.5L6.5 9Z' fill='{color}'/>")
-    turns = ["", "scale(-1,1) translate(-24,0)", "scale(1,-1) translate(0,-24)", "scale(-1,-1) translate(-24,-24)"]
-    layers = ", ".join(_svg(f"<svg viewBox='0 0 24 24'><g transform='{t}'>{curl}</g></svg>"[len("<svg viewBox='0 0 24 24'>"):-6], 24)
-                       for t in turns)
-    pos = "5px 5px, right 5px top 5px, left 5px bottom 5px, right 5px bottom 5px"
-    return layers, pos, ", ".join([f"{size}px {size}px"] * 4)
-
-
-DIAMOND = _svg("<path d='M5 0L10 5L5 10L0 5Z' fill='%23c9a253'/><circle cx='5' cy='5' r='1.6' fill='%23f1d78f'/>", 10).replace("%2523", "%23")
-
-
-# Colours and textures shared by every page
+# Colours, textures and pixel chrome shared by every page
 BASE = """
 :root { color-scheme:dark;
-  --stone:#15110e; --slab:#1e1915; --slab-hi:#2a221b; --line:#4d3d25; --gold:#d6b05f; --gold-hi:#f1d78f; --gold-lo:#8d6a2e;
-  --ink:#e8dcc4; --ink2:#a9997e; --accent:#e0b660; --track:#2f2820; --bg:rgba(0,0,0,.28);
-  --good:#4caf3f; --def:#79cf63; --warning:#e9a92a; --serious:#e07a45; --critical:#d9473d;
-  --head:'Cinzel','Trajan Pro',Georgia,serif;
-  --serif:'Alegreya','Iowan Old Style','Palatino Linotype','Book Antiqua',Palatino,Georgia,serif; }
+  --stone:#0f1120; --slab:#1b1e33; --slab-hi:#262a47; --line:#3a3f5e; --gold:#f0b541; --gold-hi:#ffee83; --gold-lo:#cf752b;
+  --ink:#dfe0e8; --ink2:#a3a7c2; --accent:#f0b541; --track:#262a44; --bg:rgba(0,0,0,.3); --soul:#92e8c0;
+  --good:#63ab3f; --def:#92d86a; --warning:#f0b541; --serious:#ff8933; --critical:#e64539;
+  --head:'Pixelify Sans','Courier New',monospace; --num:'Silkscreen','Pixelify Sans',monospace;
+  --serif:'Alegreya','Iowan Old Style','Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;
+  --inset:%B_INSET%; --btn:%B_BTN%; --btn2:%B_SLAB%; }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 html { background:var(--stone) }
 body { margin:0; color:var(--ink); font:16px/1.5 var(--serif); font-variant-numeric:lining-nums;
-  background:radial-gradient(ellipse at 50% 0%, rgba(120,70,30,.16), transparent 60%),
-    radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.6), transparent 70%), %MOTTLE%, %GRAIN%, var(--stone) }
+  background:radial-gradient(ellipse at 50% 0%, rgba(255,137,51,.10), transparent 55%),
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(5,6,14,.75) 100%), %BRICKS% repeat, var(--stone);
+  background-attachment:scroll }
 html.embedded, html.embedded body { background:transparent }
 a { color:var(--accent) } a:hover { color:var(--gold-hi) }
-:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
-.gold { font-family:var(--head); color:var(--gold); text-shadow:0 1px 0 #000, 0 0 18px rgba(214,140,50,.25) }
-@supports (-webkit-background-clip:text) {
-  .gold { background:linear-gradient(180deg,var(--gold-hi) 0%,var(--gold) 45%,var(--gold-lo) 100%); -webkit-background-clip:text;
-    background-clip:text; color:transparent; text-shadow:none; filter:drop-shadow(0 1px 0 #000) drop-shadow(0 0 10px rgba(214,140,50,.18)) } }
-.slab, .tile, .card, details:not(.inner) > summary { background:%GRAIN%, linear-gradient(180deg,var(--slab-hi),var(--slab) 45%);
-  border:1px solid var(--line); border-radius:3px;
-  box-shadow:inset 0 1px 0 rgba(255,220,160,.07), inset 0 -1px 0 rgba(0,0,0,.5), 0 3px 10px rgba(0,0,0,.45) }
-.parch, .panel { --gold:#7a5a1e; --ink:#2b2016; --ink2:#5f4a30; --line:#a98d5c; --accent:#7d2114; --track:#bda983; --bg:rgba(110,80,30,.1);
-  --good:#2f6f20; --def:#2f6f20; --warning:#8c5a00; --serious:#9a4a1c; --critical:#9b2219;
-  color:var(--ink); background:radial-gradient(ellipse at 50% 50%, rgba(255,245,215,.35), transparent 70%), %PARCH%, #d8c59c;
-  border:1px solid #6e5532; border-radius:2px;
-  box-shadow:inset 0 0 28px rgba(110,70,20,.45), inset 0 0 3px rgba(60,35,10,.6), 0 4px 14px rgba(0,0,0,.6) }
+:focus-visible { outline:3px solid var(--gold); outline-offset:2px }
+.num { font-family:var(--num) }
+.gold { font-family:var(--head); color:var(--gold); text-shadow:3px 3px 0 #3b2027, 0 0 18px rgba(255,137,51,.25) }
+.pixel { border:6px solid transparent; border-image:%B_SLAB% 2 / 6px stretch; background-clip:padding-box }
+.slab, .tile, .card, details:not(.inner) > summary { border:6px solid transparent; border-image:%B_SLAB% 2 / 6px stretch;
+  background:linear-gradient(180deg,var(--slab-hi),var(--slab) 60%) padding-box; filter:drop-shadow(4px 4px 0 rgba(0,0,0,.45)) }
+.parch, .panel { --gold:#8a4a12; --ink:#2b1d18; --ink2:#5f4536; --line:#b09068; --accent:#8c2a1c; --track:#c9b089; --bg:rgba(110,70,30,.12);
+  --good:#2f6f20; --def:#2f6f20; --warning:#8c5a00; --serious:#9a4a1c; --critical:#a3261b;
+  color:var(--ink); border:6px solid transparent; border-image:%B_PARCH% 2 / 6px stretch;
+  background:radial-gradient(ellipse at 50% 45%, #f1e2bd, #e2cc9d 70%, #cdb07c) padding-box;
+  box-shadow:inset 0 0 0 3px rgba(255,248,225,.25); filter:drop-shadow(4px 4px 0 rgba(0,0,0,.5)) }
 .parch a:hover, .panel a:hover { color:#4e1209 }
 .parch .badge.warning, .panel .badge.warning { color:#fff }
-.card { background:%CG%, %GRAIN%, linear-gradient(180deg,var(--slab-hi),var(--slab) 45%);
-  background-position:%CPOS%, 0 0, 0 0; background-size:%CSIZE%, auto, auto; background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
-  border-top-color:var(--gold-lo) }
-.panel, .parch { background:%CP%, radial-gradient(ellipse at 50% 50%, rgba(255,245,215,.35), transparent 70%), %PARCH%, #d8c59c;
-  background-position:%CPOS%, 0 0, 0 0, 0 0; background-size:%CSIZE%, auto, auto, auto;
-  background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat }
-.frame { background:%CF%, %GRAIN%, linear-gradient(180deg,var(--slab-hi),var(--slab) 45%);
-  background-position:%CPOS2%, 0 0, 0 0; background-size:%CSIZE2%, auto, auto; background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat }
+.frame { border:9px solid transparent; border-image:%B_GOLD% 2 / 9px stretch;
+  background:linear-gradient(180deg,#232744,#171a2c 70%) padding-box; filter:drop-shadow(6px 6px 0 rgba(0,0,0,.55)) }
 .ornament { display:flex; align-items:center; gap:12px }
 .ornament::before, .ornament::after { content:""; flex:1; height:10px }
-.ornament::before { background:%DIAMOND% right center / 10px 10px no-repeat, linear-gradient(90deg,transparent,var(--gold-lo)) left center / calc(100% - 13px) 1px no-repeat }
-.ornament::after { background:%DIAMOND% left center / 10px 10px no-repeat, linear-gradient(90deg,var(--gold-lo),transparent) right center / calc(100% - 13px) 1px no-repeat }
-canvas.embers { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0 }
-@media (forced-colors: active) { canvas.embers { display:none } }
+.ornament::before { background:%DIAMOND% right center / 10px 10px no-repeat,
+  repeating-linear-gradient(90deg,var(--gold-lo) 0 6px,transparent 6px 9px) left center / calc(100% - 14px) 3px no-repeat }
+.ornament::after { background:%DIAMOND% left center / 10px 10px no-repeat,
+  repeating-linear-gradient(90deg,var(--gold-lo) 0 6px,transparent 6px 9px) right center / calc(100% - 14px) 3px no-repeat }
+canvas.embers { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; image-rendering:pixelated }
+canvas.scene { display:block; width:100%; image-rendering:pixelated; image-rendering:crisp-edges }
+.corridor { position:relative; z-index:1; height:186px; margin:0 auto; border-top:6px solid #0b0d18; border-bottom:6px solid #0b0d18;
+  background:linear-gradient(180deg, rgba(0,0,0,.35), transparent 40%),
+    linear-gradient(0deg, #1a1626 0 18px, #0b0d18 18px 21px, transparent 21px), %BRICKS% repeat, #151827;
+  image-rendering:pixelated }
+.corridor canvas { position:absolute; inset:0; height:100% }
+@media (forced-colors: active) { canvas.embers, .corridor { display:none } }
 """
 
 # The dashboard's own layout
 DASHBOARD = """
 main { position:relative; z-index:1; max-width:1200px; margin:0 auto; padding:24px }
-h1 { font-size:28px; margin:0; font-weight:700; letter-spacing:.02em }
-h2 { display:flex; align-items:center; justify-content:center; gap:14px; font:600 15px var(--head); letter-spacing:.16em; color:var(--gold); margin:36px 0 14px; text-shadow:0 1px 0 #000 }
+h1 { font-size:30px; margin:0; font-weight:700; letter-spacing:.02em }
+h2 { display:flex; align-items:center; justify-content:center; gap:14px; font:700 17px var(--head); letter-spacing:.12em; color:var(--gold);
+  margin:36px 0 14px; text-shadow:2px 2px 0 #000; text-transform:uppercase }
 h2::before, h2::after { content:""; flex:1; height:10px }
-h2::before { background:%DIAMOND% right center / 10px 10px no-repeat, linear-gradient(90deg,transparent,var(--gold-lo)) left center / calc(100% - 13px) 1px no-repeat }
-h2::after { background:%DIAMOND% left center / 10px 10px no-repeat, linear-gradient(90deg,var(--gold-lo),transparent) right center / calc(100% - 13px) 1px no-repeat }
-.brand { display:flex; align-items:center; gap:10px; margin:0 0 18px; padding-bottom:12px; border-bottom:1px solid var(--line);
-  font:700 16px var(--head); letter-spacing:.12em; color:var(--gold); text-decoration:none }
-.brand img { width:30px; height:35px } .brand small { font:13px var(--serif); letter-spacing:0; color:var(--ink2); margin-left:4px }
-html.embedded .brand { display:none }
+h2::before { background:%DIAMOND% right center / 10px 10px no-repeat,
+  repeating-linear-gradient(90deg,var(--gold-lo) 0 6px,transparent 6px 9px) left center / calc(100% - 14px) 3px no-repeat }
+h2::after { background:%DIAMOND% left center / 10px 10px no-repeat,
+  repeating-linear-gradient(90deg,var(--gold-lo) 0 6px,transparent 6px 9px) right center / calc(100% - 14px) 3px no-repeat }
+.brand { display:flex; align-items:center; gap:10px; margin:0 0 18px; padding-bottom:12px; border-bottom:3px dashed var(--line);
+  font:700 18px var(--head); letter-spacing:.06em; color:var(--gold); text-decoration:none; text-shadow:2px 2px 0 #000 }
+.brand img { width:36px; height:36px; image-rendering:pixelated } .brand small { font:14px var(--serif); letter-spacing:0; color:var(--ink2); margin-left:4px; text-shadow:none }
+html.embedded .brand, html.embedded .corridor { display:none }
 .top { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px }
-.muted { color:var(--ink2) } .small { font-size:12.5px }
-.panel { padding:16px 20px }
+.muted { color:var(--ink2) } .small { font-size:13px }
+.panel { padding:14px 18px }
 .flags ul { list-style:none; margin:0; padding:0; display:grid; gap:6px }
-.badge { display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; font:700 11px system-ui,sans-serif; color:#fff; vertical-align:-3px }
+.badge { display:inline-grid; place-items:center; width:18px; height:18px; font:700 12px var(--head); color:#fff; vertical-align:-3px;
+  box-shadow:inset -2px -2px 0 rgba(0,0,0,.3), inset 2px 2px 0 rgba(255,255,255,.25) }
 .badge.good { background:var(--good) } .badge.warning { background:var(--warning); color:#0b0b0b } .badge.critical { background:var(--critical) }
-.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px }
-.tile { padding:12px 14px }
+.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px }
+.tile { padding:8px 12px }
 .tile.wide { grid-column:span 2 }
-.t-label { color:var(--ink2); font:12px var(--head); letter-spacing:.06em } .t-value { font-size:24px; font-weight:700; color:var(--gold-hi); font-variant-numeric:lining-nums tabular-nums } .t-sub { color:var(--ink2); font-size:12px }
+.t-label { color:var(--ink2); font:13px var(--head); letter-spacing:.04em } .t-value { font:700 23px/1.3 var(--num); color:var(--gold-hi); text-shadow:2px 2px 0 #000 }
+.t-sub { color:var(--ink2); font-size:12.5px }
 .meter-row { display:grid; grid-template-columns:90px 1fr 230px; gap:12px; align-items:center; padding:6px 0 }
-.meter-row:focus { outline:2px solid var(--accent); outline-offset:2px; border-radius:2px }
-.m-track { position:relative; height:12px; background:var(--track); border-radius:2px; box-shadow:inset 0 1px 2px rgba(0,0,0,.45) }
+.meter-row:focus { outline:3px solid var(--accent); outline-offset:2px }
+.m-track { position:relative; height:12px; background:var(--track); box-shadow:inset 2px 2px 0 rgba(0,0,0,.35) }
 .m-track.thin { height:8px; margin:6px 0 4px }
-.m-fill { height:100%; border-radius:2px; box-shadow:inset 0 1px 0 rgba(255,255,255,.18) }
-.m-fill.good { background:var(--good) } .m-fill.warning { background:var(--warning) } .m-fill.critical { background:var(--critical) } .m-fill.accent { background:var(--gold) }
-.m-cap { position:absolute; top:-4px; bottom:-4px; border-left:1.5px dashed var(--ink2) }
-.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px }
-.card { padding:16px 20px }
-.c-head { display:flex; justify-content:space-between; gap:8px; align-items:baseline; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid var(--line) }
-.slot { font:600 12px var(--head); color:var(--gold); letter-spacing:.1em; text-transform:uppercase }
-.rarity { font-size:11px; padding:1px 7px; border-radius:9px; border:1px solid var(--line) }
-.r-unique { border-color:#c07a2c } .r-rare { border-color:#c9b23a } .r-magic { border-color:#5b7fd6 }
-ul.mods, ul.sups { margin:8px 0 0; padding-left:18px; font-size:14px } ul.mods li { margin:2px 0 }
+.m-fill { height:100%; background-image:repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.28) 9px 11px) !important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.28), inset 0 -2px 0 rgba(0,0,0,.25) }
+.m-fill.good { background-color:var(--good) } .m-fill.warning { background-color:var(--warning) } .m-fill.critical { background-color:var(--critical) } .m-fill.accent { background-color:var(--gold) }
+.m-cap { position:absolute; top:-4px; bottom:-4px; border-left:2px dashed var(--ink2) }
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px }
+.card { padding:10px 14px }
+.c-head { display:flex; justify-content:space-between; gap:8px; align-items:baseline; margin-bottom:4px; padding-bottom:4px; border-bottom:2px dashed var(--line) }
+.slot { font:700 13px var(--num); color:var(--gold); letter-spacing:.04em; text-transform:uppercase; text-shadow:2px 2px 0 #000 }
+.rarity { font-size:11px; padding:1px 7px; border:2px solid var(--line) }
+.r-unique { border-color:#cf752b } .r-rare { border-color:#f0b541 } .r-magic { border-color:#4c6885 }
+ul.mods, ul.sups { margin:8px 0 0; padding-left:18px; font-size:14.5px } ul.mods li { margin:2px 0 } ul.mods li::marker { content:"▪ "; color:var(--gold-lo) }
 li.def { color:var(--def) }
-.slot-note { margin-top:6px; font-size:12.5px }
-.live { color:var(--def); margin-bottom:6px }
-.note { display:inline-block; margin-bottom:8px; padding:2px 10px; border:1px solid var(--gold-lo); border-radius:2px; color:var(--gold); font:600 12px var(--head); letter-spacing:.1em; text-transform:uppercase }
-.two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px }
-.wide-name { font-size:13px }
+.slot-note { margin-top:6px; font-size:13px }
+.live { color:var(--def); margin-bottom:6px; font-family:var(--head) }
+.note { display:inline-block; margin-bottom:8px; padding:3px 10px; border:3px solid var(--gold-lo); color:var(--gold); font:700 13px var(--head); letter-spacing:.08em; text-transform:uppercase; background:rgba(0,0,0,.35) }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px }
+.wide-name { font-size:13.5px }
 .two .meter-row { grid-template-columns:190px 1fr 140px }
-ol.acts { margin:4px 0 0; padding-left:22px } ol.acts li { margin:6px 0 } ol.acts li::marker { font-family:var(--head); font-weight:700; color:#7d2114 }
-details { margin:10px 0 }
-summary { cursor:pointer; font:600 14px var(--head); letter-spacing:.06em; color:var(--gold); padding:11px 16px; list-style:none; position:relative; padding-left:34px }
+ol.acts { margin:4px 0 0; padding-left:26px } ol.acts li { margin:6px 0 } ol.acts li::marker { font:700 15px var(--num); color:#8c2a1c }
+details { margin:12px 0 }
+summary { cursor:pointer; font:700 16px var(--head); letter-spacing:.04em; color:var(--gold); padding:8px 14px 8px 34px; list-style:none; position:relative; text-shadow:2px 2px 0 #000 }
 summary::-webkit-details-marker { display:none }
-summary::before { content:""; position:absolute; left:15px; top:50%; width:7px; height:7px; margin-top:-4px; border:solid var(--gold); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); transition:transform .15s }
-details[open] > summary::before { transform:rotate(45deg); margin-top:-6px }
+summary::before { content:""; position:absolute; left:12px; top:50%; width:6px; height:10px; margin-top:-5px; background:%ARROW% center / 6px 10px no-repeat; transition:transform .1s steps(2) }
+details[open] > summary::before { transform:rotate(90deg) }
 summary:hover { color:var(--gold-hi) }
-details[open] > summary { margin-bottom:10px }
-.story p { margin:0 0 9px; font-size:16px; line-height:1.6 } .story p:last-child { margin:0 }
+details[open] > summary { margin-bottom:12px }
+.story p { margin:0 0 9px; font-size:16.5px; line-height:1.6 } .story p:last-child { margin:0 }
 .story p:first-child { display:flow-root }
-.story p:first-child::first-letter { font:700 2.6em/0.9 var(--head); float:left; margin:4px 6px 0 0; color:#7d2114 }
-.chip { display:inline-block; font:11px/1.6 system-ui,sans-serif; padding:0 6px; border-radius:8px; border:1px solid var(--line); color:var(--ink2); white-space:nowrap }
+.story p:first-child::first-letter { font:700 2.7em/0.9 var(--head); float:left; margin:4px 8px 0 0; color:#8c2a1c; text-shadow:3px 3px 0 rgba(0,0,0,.18) }
+.chip { display:inline-block; font:12px/1.5 var(--head); padding:0 6px; border:2px solid var(--line); color:var(--ink2); white-space:nowrap }
 .chip.good { border-color:var(--good); color:var(--def) } .chip.warning { border-color:var(--warning) } .chip.critical { border-color:var(--critical); color:var(--critical) }
-.verdict { font-size:12.5px; font-weight:600 }
-.rule { margin-top:8px; padding:6px 8px; border-left:3px solid var(--gold-lo); background:var(--bg) }
-.rule.craft { border-left-color:var(--warning) }
+.verdict { font:700 14px var(--head) }
+.rule { margin-top:8px; padding:6px 8px; border-left:4px solid var(--gold-lo); background:var(--bg) }
+.rule.craft { border-left-color:var(--soul) }
 .rule ul, ul.nodes { margin:2px 0 4px; padding-left:18px } .r-row { margin-top:4px }
 ul.nodes li { margin:6px 0 } .cards.two { grid-template-columns:repeat(auto-fit,minmax(340px,1fr)) }
 details.inner { margin-top:8px }
-details.inner > summary { font-size:12.5px; padding:6px 10px 6px 28px; background:none; border:0; box-shadow:none }
-details.inner > summary::before { left:10px }
-.lose { margin-top:8px; padding:6px 8px; border-left:3px solid var(--critical); background:var(--bg) }
-.legend { font-size:12.5px; color:var(--ink2); margin-top:6px }
-@media (max-width:640px) { main { padding:12px } h1 { font-size:22px } .panel { padding:14px } .chip { white-space:normal }
+details.inner > summary { font-size:13px; padding:4px 10px 4px 26px; background:none; border:0; filter:none; text-shadow:none }
+details.inner > summary::before { left:8px }
+.lose { margin-top:8px; padding:6px 8px; border-left:4px solid var(--critical); background:var(--bg) }
+.legend { font-size:13px; color:var(--ink2); margin-top:6px }
+main > .corridor { margin:40px -24px -24px }
+@media (max-width:640px) { main { padding:12px } h1 { font-size:24px } .panel { padding:12px } .chip { white-space:normal }
   .two .meter-row { grid-template-columns:1fr auto; grid-template-areas:"name fig" "bar bar"; row-gap:4px } .two .m-name { grid-area:name }
   .two .m-track { grid-area:bar } .two .m-fig { grid-area:fig; grid-column:auto; text-align:right } .cards, .cards.two { grid-template-columns:1fr }
-  .two { grid-template-columns:1fr } .meter-row { grid-template-columns:70px 1fr } .m-fig { grid-column:1/-1 } .tile.wide { grid-column:span 1 } }
+  .two { grid-template-columns:1fr } .meter-row { grid-template-columns:70px 1fr } .m-fig { grid-column:1/-1 } .tile.wide { grid-column:span 1 }
+  main > .corridor { margin:32px -12px -12px; height:140px } }
 """
 
 
 def css(dashboard=True):
-    cg, pos, size = _corners("%238d6a2e", 18)
-    cp, _, _ = _corners("%236e5532", 18)
-    cf, pos2, size2 = _corners("%23c9a253", 26)
     out = font_face() + BASE + (DASHBOARD if dashboard else "")
-    for k, v in {"%CG%": cg, "%CP%": cp, "%CF%": cf, "%CPOS%": pos, "%CSIZE%": size, "%CPOS2%": pos2.replace("5px", "8px"),
-                 "%CSIZE2%": size2, "%DIAMOND%": DIAMOND, "%GRAIN%": GRAIN, "%MOTTLE%": MOTTLE, "%PARCH%": PARCH}.items():
+    for k, v in {"%BRICKS%": _bricks(), "%DIAMOND%": _diamond("#cf752b", "#ffee83"), "%ARROW%": _arrow("#f0b541"),
+                 "%B_SLAB%": _border("#0b0d18", "#4c5378", "#14172a"),
+                 "%B_PARCH%": _border("#2b1d18", "#fff4d6", "#9c7a4a"),
+                 "%B_GOLD%": _border("#0b0d18", "#ffee83", "#9a5a1c"),
+                 "%B_INSET%": _border("#0b0d18", "#06070e", "#3a3f5e"),
+                 "%B_BTN%": _border("#2b1d18", "#fff4b0", "#9a5a1c")}.items():
         out = out.replace(k, v)
     return out
 
 
-# Embers rising from the bottom of the window. Skipped when the visitor prefers less motion, paused in
-# background tabs, and left to the outer page when the dashboard sits inside the website's frame.
+# Square embers drifting up the window. Skipped when the visitor prefers less motion, paused in background
+# tabs, and left to the outer page when the dashboard sits inside the website's frame.
 EMBERS_JS = """(function () {
   if (window.top !== window || !window.matchMedia || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   var c = document.createElement("canvas"); c.className = "embers"; c.setAttribute("aria-hidden", "true");
   document.body.insertBefore(c, document.body.firstChild);
-  var g = c.getContext("2d"), dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, sparks = [], last = 0;
-  var sprite = document.createElement("canvas"); sprite.width = sprite.height = 32;
-  var s = sprite.getContext("2d"), rg = s.createRadialGradient(16, 16, 0, 16, 16, 16);
-  rg.addColorStop(0, "rgba(255,236,190,1)"); rg.addColorStop(.18, "rgba(255,170,70,.9)");
-  rg.addColorStop(.45, "rgba(230,90,20,.35)"); rg.addColorStop(1, "rgba(200,50,10,0)");
-  s.fillStyle = rg; s.fillRect(0, 0, 32, 32);
-  function size() { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  var P = 3, g = c.getContext("2d"), W = 0, H = 0, sparks = [], last = 0;
+  var COLS = ["#ffee83", "#f0b541", "#ff8933", "#e64539"];
+  function size() { W = Math.ceil(innerWidth / P); H = Math.ceil(innerHeight / P); c.width = W; c.height = H; }
   function spark(anywhere) {
-    return { x: Math.random() * W, y: anywhere ? Math.random() * H : H + 10, r: 2 + Math.random() * 5,
-      vy: 12 + Math.random() * 30, sway: 6 + Math.random() * 16, ph: Math.random() * 6.3, f: .4 + Math.random() * 1.4,
-      life: 0, max: 5 + Math.random() * 9 };
+    return { x: Math.random() * W, y: anywhere ? Math.random() * H : H + 2, vy: 4 + Math.random() * 10, sway: 2 + Math.random() * 6,
+      ph: Math.random() * 6.3, f: .4 + Math.random() * 1.4, life: 0, max: 5 + Math.random() * 9, s: Math.random() < .25 ? 2 : 1 };
   }
   function frame(t) {
     if (document.hidden) { last = 0; requestAnimationFrame(frame); return; }
     var dt = last ? Math.min((t - last) / 1000, .1) : 0;
-    if (last && dt < 1 / 40) { requestAnimationFrame(frame); return; }  // about 30 frames a second is plenty
+    if (last && dt < 1 / 20) { requestAnimationFrame(frame); return; }  // a choppy 20 fps suits pixel art
     last = t;
-    var want = Math.min(55, Math.round(W / 22));
+    var want = Math.min(50, Math.round(W / 8));
     while (sparks.length < want) sparks.push(spark(sparks.length < want / 2 && !dt));
-    g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+    g.clearRect(0, 0, W, H);
     for (var i = sparks.length - 1; i >= 0; i--) {
       var p = sparks[i]; p.life += dt; p.y -= p.vy * dt; p.ph += p.f * dt;
-      var x = p.x + Math.sin(p.ph) * p.sway, fade = Math.min(1, p.life / 1.2, (p.max - p.life) / 2);
-      if (fade <= 0 || p.y < -20) { sparks.splice(i, 1); continue; }
-      g.globalAlpha = fade * (.55 + .45 * Math.sin(p.ph * 5)) * .8;
-      g.drawImage(sprite, x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      var fade = Math.min(1, p.life / 1.2, (p.max - p.life) / 2);
+      if (fade <= 0 || p.y < -4) { sparks.splice(i, 1); continue; }
+      g.globalAlpha = fade > .5 ? 1 : fade > .25 ? .6 : .3;
+      g.fillStyle = COLS[Math.min(3, Math.floor(p.life / p.max * 4))];
+      g.fillRect(Math.round(p.x + Math.sin(p.ph) * p.sway), Math.round(p.y), p.s, p.s);
     }
     requestAnimationFrame(frame);
   }
   size(); addEventListener("resize", size); requestAnimationFrame(frame);
 })();"""
+
+# The corridor: torches and a bonfire light the bricks; a knight patrols left of the fire and a sorcerer right
+# of it; undead shamble in from both sides and crumble when the knight strikes or a soul bolt hits.
+# Draws into every <div class="corridor"><canvas class="scene"></canvas></div>. One still frame when the
+# visitor prefers less motion; paused when off screen or in a background tab.
+SCENE_JS = """(function () {
+  var ART = %ART%;
+  var still = !window.matchMedia || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function bake(frame, flip) {
+    var h = frame.length, w = frame[0].length, c = document.createElement("canvas"); c.width = w; c.height = h;
+    var g = c.getContext("2d");
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var ch = frame[y][flip ? w - 1 - x : x]; if (ch === ".") continue;
+      g.fillStyle = ART.palette[ch]; g.fillRect(x, y, 1, 1);
+    }
+    return c;
+  }
+  var S = {};
+  Object.keys(ART.sprites).forEach(function (k) {
+    S[k] = { r: ART.sprites[k].map(function (f) { return bake(f, false); }), l: ART.sprites[k].map(function (f) { return bake(f, true); }) };
+  });
+  function glow(R, col) {  // an ordered-dither pool of light
+    var c = document.createElement("canvas"); c.width = c.height = R * 2; var g = c.getContext("2d"); g.fillStyle = col;
+    var B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    for (var y = 0; y < R * 2; y++) for (var x = 0; x < R * 2; x++) {
+      var d = Math.hypot(x - R + .5, y - R + .5) / R; if (d >= 1) continue;
+      if (B[(y % 4) * 4 + (x % 4)] / 16 < (1 - d) * .75) g.fillRect(x, y, 1, 1);
+    }
+    return c;
+  }
+  var GLOW = { big: [glow(34, "rgba(255,137,51,.18)"), glow(31, "rgba(255,137,51,.18)")], small: [glow(20, "rgba(255,137,51,.16)"), glow(18, "rgba(255,137,51,.16)")] };
+
+  function Scene(canvas) {
+    this.c = canvas; this.g = canvas.getContext("2d"); this.t = 0; this.fx = []; this.foes = []; this.next = 2;
+    this.resize();
+  }
+  Scene.prototype.resize = function () {
+    var px = this.c.clientWidth < 600 ? 2 : 3;
+    this.W = Math.max(120, Math.round(this.c.clientWidth / px)); this.H = Math.round(this.c.clientHeight / px);
+    this.c.width = this.W; this.c.height = this.H; this.floor = this.H - 6;
+    var W = this.W;
+    this.fire = W * .5; this.torches = W < 260 ? [W * .14, W * .86] : [W * .1, W * .3, W * .7, W * .9];
+    this.knight = this.knight || { x: W * .3, dir: 1, walk: 0, strike: 0 };
+    this.sorc = this.sorc || { x: W * .64, dir: 1, walk: 0, cast: 0 };
+    this.knight.min = W * .2; this.knight.max = W * .42; this.sorc.min = W * .56; this.sorc.max = W * .7;
+  };
+  Scene.prototype.spawn = function () {
+    var fromRight = Math.random() < .55;
+    this.foes.push({ x: fromRight ? this.W + 4 : -26, dir: fromRight ? -1 : 1, v: 5 + Math.random() * 4, walk: 0, hp: 1 });
+  };
+  Scene.prototype.burst = function (x, y, col) {
+    for (var i = 0; i < 14; i++) this.fx.push({ x: x + Math.random() * 12, y: y + Math.random() * 16, vx: (Math.random() - .5) * 20,
+      vy: -10 - Math.random() * 20, life: .9, col: col[i % col.length] });
+  };
+  Scene.prototype.step = function (dt) {
+    var self = this, W = this.W; this.t += dt;
+    this.next -= dt; if (this.next <= 0 && this.foes.length < 2) { this.spawn(); this.next = 4 + Math.random() * 5; }
+    [this.knight, this.sorc].forEach(function (h) {
+      var threat = self.foes.filter(function (f) { return f.hp > 0 && (h === self.knight ? f.dir > 0 : f.dir < 0); })[0];
+      if (threat && Math.abs(threat.x - h.x) < (h === self.knight ? 60 : 110)) {
+        h.dir = threat.x > h.x ? 1 : -1; h.moving = false;
+        if (h === self.knight && Math.abs(threat.x - h.x) < 22 && h.strike <= 0) { h.strike = .35; threat.hp = 0;
+          self.burst(threat.x, self.floor - 22, ["#a3a7c2", "#686f99", "#3b7d4f", "#ff5277"]); }
+        if (h === self.sorc && h.cast <= 0 && !self.fx.some(function (f) { return f.bolt; })) { h.cast = .5;
+          self.fx.push({ bolt: true, x: h.x + 16, y: self.floor - 16, vx: 70 * h.dir, life: 3, target: threat }); }
+      } else {
+        h.moving = true; h.x += h.dir * 9 * dt;
+        if (h.x > h.max) h.dir = -1; if (h.x < h.min) h.dir = 1;
+      }
+      h.walk += dt; h.strike -= dt; h.cast -= dt;
+    });
+    this.foes.forEach(function (f) { if (f.hp > 0) { f.x += f.dir * f.v * dt; f.walk += dt; } });
+    this.foes = this.foes.filter(function (f) { return f.hp > 0 && f.x > -40 && f.x < W + 40; });
+    this.fx.forEach(function (p) {
+      p.life -= dt; p.x += p.vx * dt;
+      if (p.bolt) { if (p.target.hp > 0 && Math.abs(p.x - (p.target.x + 12)) < 4) { p.target.hp = 0; p.life = 0;
+          self.burst(p.target.x, self.floor - 22, ["#92e8c0", "#4fa4b8", "#a3a7c2", "#f5ffe8"]); } }
+      else { p.vy += 60 * dt; p.y += p.vy * dt; if (p.y > self.floor) { p.y = self.floor; p.vx *= .5; } }
+    });
+    this.fx = this.fx.filter(function (p) { return p.life > 0; });
+  };
+  Scene.prototype.draw = function () {
+    var g = this.g, t = this.t, fl = this.floor, self = this;
+    g.clearRect(0, 0, this.W, this.H); g.imageSmoothingEnabled = false;
+    var flick = Math.floor(t * 7) % 2;
+    this.torches.forEach(function (x, i) {
+      var gl = GLOW.small[(flick + i) % 2]; g.drawImage(gl, Math.round(x - gl.width / 2 + 4), Math.round(fl - 40 - gl.height / 2));
+      g.drawImage(S.torch.r[(Math.floor(t * 7) + i) % 3], Math.round(x), fl - 46);
+    });
+    var gb = GLOW.big[flick]; g.drawImage(gb, Math.round(this.fire - gb.width / 2 + 12), Math.round(fl - 8 - gb.height / 2));
+    g.drawImage(S.bonfire.r[Math.floor(t * 8) % 3], Math.round(this.fire), fl - 20);
+    function actor(sprite, a, faceRightByDefault) {
+      var right = a.dir > 0, set = (right === faceRightByDefault) ? sprite.r : sprite.l;
+      var f = a.moving === false ? Math.floor(t * 1.6) % 2 : Math.floor(a.walk * 4) % 2;
+      g.drawImage(set[f], Math.round(a.x), fl - 24 + (a.strike > .2 || a.cast > .3 ? -1 : 0));
+    }
+    actor(S.knight, this.knight, true);
+    if (this.knight.strike > 0) { g.fillStyle = "#f5ffe8";
+      var kx = Math.round(this.knight.x) + (this.knight.dir > 0 ? 22 : -4), ky = fl - 18;
+      for (var i = 0; i < 6; i++) g.fillRect(kx + (this.knight.dir > 0 ? i : -i), ky - 6 + i * 2 - (i > 2 ? (i - 2) * 2 : 0), 1, 2); }
+    actor(S.sorcerer, this.sorc, true);
+    this.foes.forEach(function (f) { actor(S.undead, f, false); });
+    this.fx.forEach(function (p) {
+      if (p.bolt) { g.fillStyle = "#f5ffe8"; g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); g.fillStyle = "#92e8c0";
+        g.fillRect(Math.round(p.x - 3 * Math.sign(p.vx)), Math.round(p.y), 2, 2); g.fillStyle = "#4fa4b8";
+        g.fillRect(Math.round(p.x - 6 * Math.sign(p.vx)), Math.round(p.y) + 1, 1, 1); }
+      else { g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.col; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); g.globalAlpha = 1; }
+    });
+  };
+
+  var scenes = [];
+  document.querySelectorAll(".corridor canvas.scene").forEach(function (c) {
+    var s = new Scene(c); s.visible = true; scenes.push(s);
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (e) { s.visible = e[0].isIntersecting; }).observe(c);
+  });
+  if (!scenes.length) return;
+  addEventListener("resize", function () { scenes.forEach(function (s) { s.resize(); }); });
+  if (still) { scenes.forEach(function (s) { s.step(0); s.draw(); }); return; }
+  var last = 0;
+  (function loop(t) {
+    var dt = last ? Math.min((t - last) / 1000, .1) : 0;
+    if (!last || dt >= 1 / 20) {
+      last = t;
+      if (!document.hidden) scenes.forEach(function (s) { if (s.visible) { s.step(dt); s.draw(); } });
+    }
+    requestAnimationFrame(loop);
+  })(0);
+})();""".replace("%ART%", pixelart.js_data())
+
+# The corridor's markup, for pages that want one
+CORRIDOR = '<div class="corridor" aria-hidden="true"><canvas class="scene"></canvas></div>'

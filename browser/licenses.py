@@ -21,10 +21,15 @@ PARTS = [
      "https://www.lua.org", "MIT", HERE / "licenses/lua.txt", None),
     ("luautf8", "Unicode text functions for the engine.", "https://github.com/starwing/luautf8", "MIT",
      HERE / ".build/luautf8/LICENSE", None),
-    ("Cinzel", "The heading font, built into the pages.", "https://github.com/NDISCOVER/Cinzel",
-     "SIL Open Font License 1.1", ROOT / "assets/OFL-Cinzel.txt", None),
+    ("Pixelify Sans", "The pixel heading font, built into the pages.", "https://github.com/eifetx/Pixelify-Sans",
+     "SIL Open Font License 1.1", ROOT / "assets/OFL-PixelifySans.txt", None),
+    ("Silkscreen", "The pixel font for numbers, built into the pages.", "https://github.com/googlefonts/silkscreen",
+     "SIL Open Font License 1.1", ROOT / "assets/OFL-Silkscreen.txt", None),
     ("Alegreya", "The text font, built into the pages.", "https://github.com/huertatipografica/Alegreya",
      "SIL Open Font License 1.1", ROOT / "assets/OFL-Alegreya.txt", None),
+    ("Rosy 42 palette", "The colours the pixel art is drawn from. By PineappleOnPizza, shared on Lospec.",
+     "https://lospec.com/palette-list/rosy-42", "Shared on Lospec for pixel art; credited here", None,
+     "https://lospec.com/palette-list/rosy-42"),
     ("Pyodide", "Runs the companion's Python in your browser. Loaded from the jsDelivr CDN, not copied here.",
      "https://pyodide.org", "Mozilla Public License 2.0", None, "https://github.com/pyodide/pyodide/blob/main/LICENSE"),
 ]
@@ -58,7 +63,7 @@ PAGE = """<!DOCTYPE html>
 The complete source code of this site is at <a href="https://github.com/git-ghost69/poe2-build-companion">github.com/git-ghost69/poe2-build-companion</a>.</p>
 <p class="muted">It is built on these projects, each under its own licence:</p>
 {parts}
-<p class="muted small">The look of this site is original and drawn in code: it uses no Grinding Gear Games art, logos, icons or fonts.
+<p class="muted small">The look of this site and its pixel art are original and drawn in code: no Grinding Gear Games art, logos, icons or fonts, and no other game's characters or sprites.
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
 </main>
 <script src="embers.js"></script>
