@@ -1,8 +1,9 @@
 """The dashboard's look: dark stone, parchment panels, gold serif headings, drifting embers.
 
 All art is original and drawn in code (SVG noise textures, CSS gradients, a canvas for the embers):
-no Grinding Gear Games assets. Headings use Cinzel (SIL Open Font License, assets/OFL-Cinzel.txt),
-embedded in the page so nothing is fetched from elsewhere.
+no Grinding Gear Games assets. The emblem (assets/emblem.svg) is original too. Fonts: Cinzel for headings
+and Alegreya for text (both SIL Open Font License, assets/OFL-*.txt), embedded in the page so nothing is
+fetched from elsewhere.
 
 Used by dashboard.py (laptop, phone and the website's dashboard) and, through browser/build_site.sh,
 by the website's paste page (theme.css, embers.js).
@@ -10,7 +11,10 @@ by the website's paste page (theme.css, embers.js).
 import base64
 from pathlib import Path
 
-FONT = Path(__file__).resolve().parent / "assets" / "cinzel.woff2"
+ASSETS = Path(__file__).resolve().parent / "assets"
+FONTS = [("Cinzel", "cinzel.woff2"), ("Alegreya", "alegreya.woff2")]
+NAME = "Tome of Exile"
+TAGLINE = "build advice for Path of Exile 2"
 
 
 def _svg(body, size=240):
@@ -35,11 +39,34 @@ PARCH = _svg("<filter id='p'><feTurbulence type='fractalNoise' baseFrequency='.0
 
 
 def font_face():
-    if not FONT.exists():  # falls back to the serif stack below
-        return ""
-    data = base64.b64encode(FONT.read_bytes()).decode()
-    return ("@font-face{font-family:'Cinzel';font-weight:400 900;font-display:swap;"
-            f"src:url(data:font/woff2;base64,{data}) format('woff2')}}\n")
+    out = ""
+    for family, file in FONTS:
+        path = ASSETS / file
+        if path.exists():  # otherwise the fallback fonts in --head / --serif are used
+            data = base64.b64encode(path.read_bytes()).decode()
+            out += (f"@font-face{{font-family:'{family}';font-weight:400 900;font-display:swap;"
+                    f"src:url(data:font/woff2;base64,{data}) format('woff2')}}\n")
+    return out
+
+
+def emblem_uri():
+    path = ASSETS / "emblem.svg"
+    return "data:image/svg+xml;base64," + base64.b64encode(path.read_bytes()).decode() if path.exists() else ""
+
+
+def _corners(color, size=22):
+    """Four filigree corner flourishes as CSS background layers (with their positions and sizes)."""
+    curl = (f"<g fill='none' stroke='{color}' stroke-width='1.3' stroke-linecap='round'>"
+            "<path d='M1.5 23V8Q1.5 1.5 8 1.5H23'/><path d='M5.5 16Q5.5 5.5 16 5.5'/></g>"
+            f"<path d='M9 6.5L11.5 9L9 11.5L6.5 9Z' fill='{color}'/>")
+    turns = ["", "scale(-1,1) translate(-24,0)", "scale(1,-1) translate(0,-24)", "scale(-1,-1) translate(-24,-24)"]
+    layers = ", ".join(_svg(f"<svg viewBox='0 0 24 24'><g transform='{t}'>{curl}</g></svg>"[len("<svg viewBox='0 0 24 24'>"):-6], 24)
+                       for t in turns)
+    pos = "5px 5px, right 5px top 5px, left 5px bottom 5px, right 5px bottom 5px"
+    return layers, pos, ", ".join([f"{size}px {size}px"] * 4)
+
+
+DIAMOND = _svg("<path d='M5 0L10 5L5 10L0 5Z' fill='%23c9a253'/><circle cx='5' cy='5' r='1.6' fill='%23f1d78f'/>", 10).replace("%2523", "%23")
 
 
 # Colours and textures shared by every page
@@ -49,11 +76,11 @@ BASE = """
   --ink:#e8dcc4; --ink2:#a9997e; --accent:#e0b660; --track:#2f2820; --bg:rgba(0,0,0,.28);
   --good:#4caf3f; --def:#79cf63; --warning:#e9a92a; --serious:#e07a45; --critical:#d9473d;
   --head:'Cinzel','Trajan Pro',Georgia,serif;
-  --serif:'Iowan Old Style','Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L','P052',Georgia,serif; }
+  --serif:'Alegreya','Iowan Old Style','Palatino Linotype','Book Antiqua',Palatino,Georgia,serif; }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 html { background:var(--stone) }
-body { margin:0; color:var(--ink); font:15px/1.5 var(--serif); font-variant-numeric:lining-nums;
+body { margin:0; color:var(--ink); font:16px/1.5 var(--serif); font-variant-numeric:lining-nums;
   background:radial-gradient(ellipse at 50% 0%, rgba(120,70,30,.16), transparent 60%),
     radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.6), transparent 70%), %MOTTLE%, %GRAIN%, var(--stone) }
 html.embedded, html.embedded body { background:transparent }
@@ -73,6 +100,18 @@ a { color:var(--accent) } a:hover { color:var(--gold-hi) }
   box-shadow:inset 0 0 28px rgba(110,70,20,.45), inset 0 0 3px rgba(60,35,10,.6), 0 4px 14px rgba(0,0,0,.6) }
 .parch a:hover, .panel a:hover { color:#4e1209 }
 .parch .badge.warning, .panel .badge.warning { color:#fff }
+.card { background:%CG%, %GRAIN%, linear-gradient(180deg,var(--slab-hi),var(--slab) 45%);
+  background-position:%CPOS%, 0 0, 0 0; background-size:%CSIZE%, auto, auto; background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+  border-top-color:var(--gold-lo) }
+.panel, .parch { background:%CP%, radial-gradient(ellipse at 50% 50%, rgba(255,245,215,.35), transparent 70%), %PARCH%, #d8c59c;
+  background-position:%CPOS%, 0 0, 0 0, 0 0; background-size:%CSIZE%, auto, auto, auto;
+  background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat }
+.frame { background:%CF%, %GRAIN%, linear-gradient(180deg,var(--slab-hi),var(--slab) 45%);
+  background-position:%CPOS2%, 0 0, 0 0; background-size:%CSIZE2%, auto, auto; background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat }
+.ornament { display:flex; align-items:center; gap:12px }
+.ornament::before, .ornament::after { content:""; flex:1; height:10px }
+.ornament::before { background:%DIAMOND% right center / 10px 10px no-repeat, linear-gradient(90deg,transparent,var(--gold-lo)) left center / calc(100% - 13px) 1px no-repeat }
+.ornament::after { background:%DIAMOND% left center / 10px 10px no-repeat, linear-gradient(90deg,var(--gold-lo),transparent) right center / calc(100% - 13px) 1px no-repeat }
 canvas.embers { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0 }
 @media (forced-colors: active) { canvas.embers { display:none } }
 """
@@ -81,9 +120,14 @@ canvas.embers { position:fixed; inset:0; width:100%; height:100%; pointer-events
 DASHBOARD = """
 main { position:relative; z-index:1; max-width:1200px; margin:0 auto; padding:24px }
 h1 { font-size:28px; margin:0; font-weight:700; letter-spacing:.02em }
-h2 { display:flex; align-items:center; gap:14px; font:600 14px var(--head); letter-spacing:.14em; color:var(--gold); margin:32px 0 12px; text-shadow:0 1px 0 #000 }
-h2::before, h2::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,transparent,var(--gold-lo) 50%,transparent) }
-h2::before { max-width:40px }
+h2 { display:flex; align-items:center; justify-content:center; gap:14px; font:600 15px var(--head); letter-spacing:.16em; color:var(--gold); margin:36px 0 14px; text-shadow:0 1px 0 #000 }
+h2::before, h2::after { content:""; flex:1; height:10px }
+h2::before { background:%DIAMOND% right center / 10px 10px no-repeat, linear-gradient(90deg,transparent,var(--gold-lo)) left center / calc(100% - 13px) 1px no-repeat }
+h2::after { background:%DIAMOND% left center / 10px 10px no-repeat, linear-gradient(90deg,var(--gold-lo),transparent) right center / calc(100% - 13px) 1px no-repeat }
+.brand { display:flex; align-items:center; gap:10px; margin:0 0 18px; padding-bottom:12px; border-bottom:1px solid var(--line);
+  font:700 16px var(--head); letter-spacing:.12em; color:var(--gold); text-decoration:none }
+.brand img { width:30px; height:35px } .brand small { font:13px var(--serif); letter-spacing:0; color:var(--ink2); margin-left:4px }
+html.embedded .brand { display:none }
 .top { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px }
 .muted { color:var(--ink2) } .small { font-size:12.5px }
 .panel { padding:16px 20px }
@@ -93,7 +137,7 @@ h2::before { max-width:40px }
 .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px }
 .tile { padding:12px 14px }
 .tile.wide { grid-column:span 2 }
-.t-label { color:var(--ink2); font:12px var(--head); letter-spacing:.06em } .t-value { font-size:23px; font-weight:600; color:var(--gold-hi) } .t-sub { color:var(--ink2); font-size:12px }
+.t-label { color:var(--ink2); font:12px var(--head); letter-spacing:.06em } .t-value { font-size:24px; font-weight:700; color:var(--gold-hi); font-variant-numeric:lining-nums tabular-nums } .t-sub { color:var(--ink2); font-size:12px }
 .meter-row { display:grid; grid-template-columns:90px 1fr 230px; gap:12px; align-items:center; padding:6px 0 }
 .meter-row:focus { outline:2px solid var(--accent); outline-offset:2px; border-radius:2px }
 .m-track { position:relative; height:12px; background:var(--track); border-radius:2px; box-shadow:inset 0 1px 2px rgba(0,0,0,.45) }
@@ -102,7 +146,7 @@ h2::before { max-width:40px }
 .m-fill.good { background:var(--good) } .m-fill.warning { background:var(--warning) } .m-fill.critical { background:var(--critical) } .m-fill.accent { background:var(--gold) }
 .m-cap { position:absolute; top:-4px; bottom:-4px; border-left:1.5px dashed var(--ink2) }
 .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px }
-.card { padding:12px 14px }
+.card { padding:16px 20px }
 .c-head { display:flex; justify-content:space-between; gap:8px; align-items:baseline; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid var(--line) }
 .slot { font:600 12px var(--head); color:var(--gold); letter-spacing:.1em; text-transform:uppercase }
 .rarity { font-size:11px; padding:1px 7px; border-radius:9px; border:1px solid var(--line) }
@@ -111,6 +155,7 @@ ul.mods, ul.sups { margin:8px 0 0; padding-left:18px; font-size:14px } ul.mods l
 li.def { color:var(--def) }
 .slot-note { margin-top:6px; font-size:12.5px }
 .live { color:var(--def); margin-bottom:6px }
+.note { display:inline-block; margin-bottom:8px; padding:2px 10px; border:1px solid var(--gold-lo); border-radius:2px; color:var(--gold); font:600 12px var(--head); letter-spacing:.1em; text-transform:uppercase }
 .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px }
 .wide-name { font-size:13px }
 .two .meter-row { grid-template-columns:190px 1fr 140px }
@@ -145,8 +190,14 @@ details.inner > summary::before { left:10px }
 
 
 def css(dashboard=True):
-    out = (font_face() + BASE).replace("%GRAIN%", GRAIN).replace("%MOTTLE%", MOTTLE).replace("%PARCH%", PARCH)
-    return out + (DASHBOARD if dashboard else "")
+    cg, pos, size = _corners("%238d6a2e", 18)
+    cp, _, _ = _corners("%236e5532", 18)
+    cf, pos2, size2 = _corners("%23c9a253", 26)
+    out = font_face() + BASE + (DASHBOARD if dashboard else "")
+    for k, v in {"%CG%": cg, "%CP%": cp, "%CF%": cf, "%CPOS%": pos, "%CSIZE%": size, "%CPOS2%": pos2.replace("5px", "8px"),
+                 "%CSIZE2%": size2, "%DIAMOND%": DIAMOND, "%GRAIN%": GRAIN, "%MOTTLE%": MOTTLE, "%PARCH%": PARCH}.items():
+        out = out.replace(k, v)
+    return out
 
 
 # Embers rising from the bottom of the window. Skipped when the visitor prefers less motion, paused in

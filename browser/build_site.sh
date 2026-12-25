@@ -14,8 +14,15 @@ python3 "$HERE/pack.py" "$SITE/engine.pack.gz"
 # The paste page shares the dashboard's look (theme.py): stone, parchment, gold headings, embers
 (cd "$ROOT" && python3 -c "import theme; open('$SITE/theme.css','w').write(theme.css(dashboard=False)); open('$SITE/embers.js','w').write(theme.EMBERS_JS)")
 python3 "$HERE/licenses.py" "$SITE/licenses.html"   # every bundled project's licence
+cp "$ROOT/assets/emblem.svg" "$ROOT/assets/og.png" "$ROOT/assets/apple-touch-icon.png" "$SITE/"
+# "Try an example build": the saved results (tools/make_example.py) drawn in the current look
+(cd "$ROOT" && python3 -c "
+import json, dashboard
+xml = open('examples/infernalist-60.xml').read()
+page = dashboard.build_page(xml, analysis=json.load(open('examples/infernalist-60.json')), banner='Example build · level 60 Infernalist')
+open('$SITE/example.html', 'w').write(page)")
 # The companion's own Python, unchanged, plus the page's glue
-PY=(dashboard.py pob_decode.py priorities.py items_report.py tree_report.py gems_report.py crafting.py summary.py theme.py season.json assets/cinzel.woff2)
+PY=(dashboard.py pob_decode.py priorities.py items_report.py tree_report.py gems_report.py crafting.py summary.py theme.py season.json assets/cinzel.woff2 assets/alegreya.woff2 assets/emblem.svg)
 for f in "${PY[@]}"; do cp "$ROOT/$f" "$SITE/py/$f"; done
 cp "$ROOT/engine/__init__.py" "$SITE/py/engine/__init__.py"
 cp "$HERE/web/glue.py" "$SITE/py/glue.py"

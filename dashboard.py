@@ -252,7 +252,7 @@ def gems_html(g):
     return f'<div class="legend">{escape(note)}</div><div class="cards" style="margin-top:8px">{"".join(cards)}</div>'
 
 
-def build_page(xml, live_note="", analysis=None):
+def build_page(xml, live_note="", analysis=None, banner=""):
     root = ET.fromstring(xml)
     season = json.loads((HERE / "season.json").read_text())
     b = root.find("Build").attrib
@@ -370,7 +370,14 @@ def build_page(xml, live_note="", analysis=None):
         story=story, todo=todo_html, detail=detail,
         style=theme.css(), embers=theme.EMBERS_JS,
         live=(LIVE_JS if live_note else ""),
-        live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else ""))
+        live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else "")
+        + (f'<div class="note small">{escape(banner)}</div>' if banner else ""),
+        brand=BRAND.format(site=SITE, emblem=theme.emblem_uri(), name=theme.NAME, tagline=theme.TAGLINE))
+
+
+SITE = "https://git-ghost69.github.io/poe2-build-companion/"
+BRAND = ('<a class="brand" href="{site}" target="_blank" rel="noopener"><img src="{emblem}" alt="">'
+         '{name}<small>{tagline}</small></a>')
 
 
 # Live pages reload themselves when the dashboard changes, keeping which sections are open.
@@ -408,7 +415,7 @@ TEMPLATE = """<!DOCTYPE html>
 <title>{title}</title>
 <style>{style}</style></head>
 <body><main>
-{live_note}<div class="top"><h1 class="gold">{title}</h1><div class="muted small">{tree_link}</div></div>
+{brand}{live_note}<div class="top"><h1 class="gold">{title}</h1><div class="muted small">{tree_link}</div></div>
 <div class="muted small">Season data: {season} · resist penalty in PoB: {penalty} (numbers below include it)</div>
 
 <h2>THE SHORT VERSION</h2>

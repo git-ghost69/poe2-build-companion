@@ -23,6 +23,8 @@ PARTS = [
      HERE / ".build/luautf8/LICENSE", None),
     ("Cinzel", "The heading font, built into the pages.", "https://github.com/NDISCOVER/Cinzel",
      "SIL Open Font License 1.1", ROOT / "assets/OFL-Cinzel.txt", None),
+    ("Alegreya", "The text font, built into the pages.", "https://github.com/huertatipografica/Alegreya",
+     "SIL Open Font License 1.1", ROOT / "assets/OFL-Alegreya.txt", None),
     ("Pyodide", "Runs the companion's Python in your browser. Loaded from the jsDelivr CDN, not copied here.",
      "https://pyodide.org", "Mozilla Public License 2.0", None, "https://github.com/pyodide/pyodide/blob/main/LICENSE"),
 ]
@@ -32,7 +34,8 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Licences · PoE2 Build Companion</title>
+<title>Licences · Tome of Exile</title>
+<link rel="icon" href="emblem.svg" type="image/svg+xml">
 <link rel="stylesheet" href="theme.css">
 <style>
   main {{ position:relative; z-index:1; max-width:860px; margin:0 auto; padding:28px 24px 40px }}
@@ -48,9 +51,9 @@ PAGE = """<!DOCTYPE html>
 </head>
 <body>
 <main>
-<p class="small"><a href="./">← Back to the companion</a></p>
+<p class="small"><a href="./">← Back to Tome of Exile</a></p>
 <h1 class="gold">Licences</h1>
-<p class="muted">PoE2 Build Companion is free software: © 2026 git-ghost69, licensed under the
+<p class="muted">Tome of Exile is free software: © 2026 git-ghost69, licensed under the
 <a href="https://github.com/git-ghost69/poe2-build-companion/blob/main/LICENSE">GNU Affero General Public License v3.0</a>.
 The complete source code of this site is at <a href="https://github.com/git-ghost69/poe2-build-companion">github.com/git-ghost69/poe2-build-companion</a>.</p>
 <p class="muted">It is built on these projects, each under its own licence:</p>

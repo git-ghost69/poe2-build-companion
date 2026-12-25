@@ -3,54 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PoE2 Build Companion</title>
+<title>Tome of Exile — build advice</title>
+<!-- Hidden text (meta tags) deliberately avoids Grinding Gear Games' names and trade marks: their terms forbid it. -->
+<meta name="description" content="Paste a Path of Building code and see what's holding your build back: gear, passive tree and gems, measured with Path of Building's own engine. Free, and it runs in your browser.">
+<meta name="theme-color" content="#15110e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tome of Exile — build advice">
+<meta property="og:description" content="Paste a Path of Building code: see what's working, what isn't, and what to change next. Free, nothing uploaded.">
+<meta property="og:url" content="https://git-ghost69.github.io/poe2-build-companion/">
+<meta property="og:image" content="https://git-ghost69.github.io/poe2-build-companion/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="emblem.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="theme.css">
 <style>
-  header { position:relative; z-index:1; max-width:760px; margin:28px auto 18px; padding:26px 30px 22px; text-align:center }
-  .frame { border:1px solid var(--gold-lo); outline:1px solid rgba(141,106,46,.45); outline-offset:-6px; position:relative }
-  .frame::before, .frame::after { content:"◆"; position:absolute; left:50%; transform:translateX(-50%); color:var(--gold); font-size:11px;
-    line-height:1; background:var(--stone); padding:0 8px; text-shadow:0 0 8px rgba(214,140,50,.5) }
-  .frame::before { top:-6px } .frame::after { bottom:-6px }
-  h1 { font-size:34px; font-weight:700; letter-spacing:.06em; margin:0 0 2px; line-height:1.15 }
-  .sub { font:13px var(--head); letter-spacing:.3em; color:var(--gold-lo); margin-bottom:14px; text-transform:uppercase }
-  .lead { color:var(--ink2); max-width:560px; margin:0 auto }
-  textarea { display:block; width:100%; height:76px; margin:18px 0 0; padding:10px 12px; resize:vertical; color:var(--ink);
+  header { position:relative; z-index:1; max-width:780px; margin:46px auto 18px; padding:54px 34px 26px; text-align:center }
+  .frame { border:1px solid var(--gold-lo); outline:1px solid rgba(141,106,46,.45); outline-offset:-7px;
+    box-shadow:inset 0 1px 0 rgba(255,220,160,.07), 0 10px 40px rgba(0,0,0,.6) }
+  .emblem { position:absolute; left:50%; top:-40px; width:76px; height:89px; margin-left:-38px;
+    filter:drop-shadow(0 4px 10px rgba(0,0,0,.8)) drop-shadow(0 0 18px rgba(230,120,30,.25)) }
+  h1 { font-size:44px; font-weight:700; letter-spacing:.07em; margin:0; line-height:1.1 }
+  .sub { font:600 13px var(--head); letter-spacing:.28em; color:var(--gold-lo); margin:8px 0 18px; text-transform:uppercase }
+  .lead { color:var(--ink2); max-width:560px; margin:0 auto; font-size:17px }
+  textarea { display:block; width:100%; height:80px; margin:22px 0 0; padding:11px 13px; resize:vertical; color:var(--ink);
     background:rgba(0,0,0,.45); border:1px solid var(--line); border-radius:2px; box-shadow:inset 0 2px 8px rgba(0,0,0,.7);
     font:12px/1.4 ui-monospace,monospace }
-  textarea::placeholder { color:var(--ink2); font-family:var(--serif); font-size:14px }
+  textarea::placeholder { color:var(--ink2); font:15px var(--serif) }
   textarea:focus { border-color:var(--gold); outline:none; box-shadow:inset 0 2px 8px rgba(0,0,0,.7), 0 0 0 1px var(--gold-lo), 0 0 16px rgba(214,140,50,.2) }
-  .row { display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:16px }
-  button { font:700 15px var(--head); letter-spacing:.22em; text-transform:uppercase; color:var(--gold-hi); padding:12px 44px; cursor:pointer;
+  .row { display:flex; justify-content:center; align-items:center; gap:14px; margin-top:18px; flex-wrap:wrap }
+  button { font:700 15px var(--head); letter-spacing:.2em; text-transform:uppercase; color:var(--gold-hi); padding:12px 40px; cursor:pointer;
     background:linear-gradient(180deg,#3a2c1c,#1d1610); border:1px solid var(--gold-lo); border-radius:2px;
     box-shadow:inset 0 1px 0 rgba(255,220,150,.18), inset 0 -2px 6px rgba(0,0,0,.6), 0 3px 10px rgba(0,0,0,.6);
     text-shadow:0 1px 0 #000, 0 0 10px rgba(240,170,70,.35); transition:box-shadow .2s, color .2s, border-color .2s }
   button:hover:not(:disabled), button:focus-visible { color:#fff3d0; border-color:var(--gold);
     box-shadow:inset 0 1px 0 rgba(255,220,150,.25), inset 0 -2px 6px rgba(0,0,0,.6), 0 0 18px rgba(230,120,30,.45), 0 3px 10px rgba(0,0,0,.6) }
   button:disabled { opacity:.45; cursor:default }
-  #status { font-size:14px; color:var(--ink2); white-space:pre-wrap; min-height:1.5em }
+  button.quiet { font-size:12px; padding:10px 20px; letter-spacing:.14em; color:var(--gold); background:transparent; box-shadow:none; text-shadow:none }
+  #status { margin-top:12px; font-size:15px; color:var(--ink2); white-space:pre-wrap; min-height:1.5em }
   #status.error { color:#ef6a5c }
+
+  /* progress while the engine works */
+  .rite { margin:18px auto 0; max-width:520px; text-align:left }
+  .bar { position:relative; height:10px; border:1px solid var(--gold-lo); border-radius:1px; background:rgba(0,0,0,.5); overflow:hidden;
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.8) }
+  .bar i { position:absolute; inset:0 auto 0 0; width:0; transition:width .9s linear;
+    background:linear-gradient(90deg,#7a2a0c,#d9661e 60%,#ffc66d); box-shadow:0 0 12px rgba(255,140,40,.7) }
+  .bar i::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,240,200,.45),transparent);
+    animation:shimmer 2.2s linear infinite; transform:translateX(-100%) }
+  @keyframes shimmer { to { transform:translateX(100%) } }
+  .rite-time { display:flex; justify-content:space-between; font-size:13px; color:var(--ink2); margin:6px 0 8px }
+  .rite ol { list-style:none; margin:0; padding:0; display:grid; gap:4px }
+  .rite li { display:flex; align-items:center; gap:10px; color:var(--ink2); font-size:15px }
+  .rite li::before { content:""; width:9px; height:9px; transform:rotate(45deg); border:1px solid var(--gold-lo); flex:none }
+  .rite li.now { color:var(--ink) }
+  .rite li.now::before { background:#ff9a3c; border-color:#ffc66d; box-shadow:0 0 10px #ff8a2a; animation:flicker 1.1s ease-in-out infinite alternate }
+  .rite li.done { color:var(--gold) }
+  .rite li.done::before { background:var(--gold); border-color:var(--gold-hi) }
+  @keyframes flicker { from { opacity:.55 } to { opacity:1 } }
+  @media (prefers-reduced-motion: reduce) { .bar i::after, .rite li.now::before { animation:none } .bar i { transition:none } }
+
+  /* how it works */
+  .guide { position:relative; z-index:1; max-width:980px; margin:34px auto 10px; padding:0 24px }
+  .guide h2 { font:600 15px var(--head); letter-spacing:.16em; color:var(--gold); margin:0 0 16px; text-transform:uppercase }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:14px }
+  .step { padding:20px 22px }
+  .step b { display:flex; align-items:center; font:700 15px var(--head); letter-spacing:.06em; color:var(--gold); margin-bottom:8px }
+  .step b span { display:inline-grid; place-items:center; width:24px; height:24px; margin:0 12px 0 2px; border:1px solid var(--gold-lo);
+    transform:rotate(45deg); font-size:13px; flex:none } .step b span em { transform:rotate(-45deg); font-style:normal }
+  .step p { margin:0; color:var(--ink2) }
+  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px }
+  .fact { padding:16px 22px; font-size:15px }
+  .fact strong { font-family:var(--head); letter-spacing:.04em }
+
   iframe { position:relative; z-index:1; display:block; width:100%; height:100vh; border:0 }
-  .divider { position:relative; z-index:1; height:1px; max-width:1150px; margin:0 auto; background:linear-gradient(90deg,transparent,var(--gold-lo),transparent) }
-  footer { position:relative; z-index:1; max-width:760px; margin:0 auto; padding:16px 24px 32px; text-align:center; font-size:13px }
+  .divider { position:relative; z-index:1; max-width:1150px; margin:8px auto 0; padding:0 24px }
+  footer { position:relative; z-index:1; max-width:760px; margin:0 auto; padding:22px 24px 36px; text-align:center; font-size:14px }
+  @media (max-width:760px) { .steps, .facts { grid-template-columns:1fr } }
   @media (max-width:640px) {
-    header { margin:12px; padding:20px 16px 18px }
-    h1 { font-size:25px } .sub { font-size:11px; letter-spacing:.2em }
-    textarea { font-size:16px; height:84px }  /* 16px stops phones zooming in when you tap it */
-    .row { align-items:stretch } button { padding:14px }
-    footer { padding:14px 16px 28px }
+    header { margin:50px 12px 12px; padding:50px 16px 20px }
+    h1 { font-size:31px } .sub { font-size:11px; letter-spacing:.2em } .lead { font-size:16px }
+    textarea { font-size:16px; height:88px }  /* 16px stops phones zooming in when you tap it */
+    .row { flex-direction:column; align-items:stretch } button { padding:14px }
+    .guide { padding:0 12px } footer { padding:16px 16px 30px }
   }
 </style>
 </head>
 <body>
 <header class="slab frame">
-  <h1 class="gold">PoE2 Build Companion</h1>
-  <div class="sub">A build reckoning</div>
-  <div class="lead">Paste a Path of Building build code to see what's working, what isn't, and what to change next.
-    Your build is measured in your browser: it isn't uploaded anywhere.</div>
+  <img class="emblem" src="emblem.svg" alt="">
+  <h1 class="gold">Tome of Exile</h1>
+  <div class="sub">Build advice for Path of Exile 2</div>
+  <div class="lead">Paste a Path of Building code to see what's working, what isn't, and what to change next.</div>
   <textarea id="code" aria-label="Path of Building build code" placeholder="In Path of Building: Import/Export Build → Generate → Copy, then paste here" spellcheck="false"></textarea>
-  <div class="row"><button id="go" disabled>Analyse</button><span id="status" role="status"></span></div>
+  <div class="row"><button id="go" disabled>Analyse</button><button id="example" class="quiet">Try an example build</button></div>
+  <div id="status" role="status"></div>
+  <div class="rite" id="rite" hidden>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="rite-time"><span id="elapsed">0:00</span><span id="left"></span></div>
+    <ol id="stages">
+      <li data-stage="read">Reading the build</li>
+      <li data-stage="items">Weighing every item and mod</li>
+      <li data-stage="upgrades">Testing upgrades for each slot</li>
+      <li data-stage="tree">Tracing the passive tree</li>
+      <li data-stage="gems">Trying every support gem</li>
+    </ol>
+  </div>
 </header>
-<div class="divider" hidden id="divider"></div>
+
+<section class="guide" id="guide">
+  <h2 class="ornament">How it works</h2>
+  <div class="steps">
+    <div class="step card"><b><span><em>1</em></span>Copy your build</b><p>In Path of Building, import your character, then Import/Export Build → Generate → Copy.</p></div>
+    <div class="step card"><b><span><em>2</em></span>Paste it here</b><p>Press Analyse. Every item, mod, passive point and support gem is tested in Path of Building's own engine.</p></div>
+    <div class="step card"><b><span><em>3</em></span>Read the tome</b><p>A plain-language verdict: what's working, what to fix first, when to replace each item, and how to craft it.</p></div>
+  </div>
+  <div class="facts">
+    <div class="fact parch"><strong>Private.</strong> Your build is measured in your browser. Nothing is uploaded.</div>
+    <div class="fact parch"><strong>Measured.</strong> The numbers come from Path of Building's own calculations.</div>
+    <div class="fact parch"><strong>Free.</strong> Open source, no account, no ads. A full reading takes 2–5 minutes.</div>
+  </div>
+</section>
+
+<div class="divider ornament" hidden id="divider"></div>
 <iframe id="result" title="Build dashboard" scrolling="no" hidden></iframe>
 <footer class="muted">Calculations by <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2">Path of Building</a> (MIT).
   Free software (<a href="https://github.com/git-ghost69/poe2-build-companion/blob/main/LICENSE">AGPL-3.0</a>):

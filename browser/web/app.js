@@ -1,4 +1,4 @@
-// PoE2 Build Companion in the browser: paste a PoB build code, get the dashboard.
+// Tome of Exile in the browser: paste a PoB build code, get the dashboard.
 // Python (the companion's own code) runs in Pyodide; PoB's engine runs in Web Workers (worker.js).
 // Nothing leaves the browser: the build is measured on this computer.
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
@@ -75,7 +75,7 @@ async function setup() {
     const pack = await (await fetch("engine.pack.gz")).arrayBuffer();
     pool = new EnginePool(WORKERS, pack);
     [glue] = await Promise.all([loadPython(), pool.ready]);
-    status("Ready. Paste a build code and press Analyse.");
+    status("Ready. Paste a build code and press Analyse, or try the example.");
     $("go").disabled = false;
   } catch (e) {
     status("Couldn't start: " + e.message, true);
@@ -119,7 +119,33 @@ function show(html) {
   frame.srcdoc = html;
   frame.hidden = false;
   $("divider").hidden = false;
+  $("guide").hidden = true;
 }
+
+// Progress while the engine works. Two phases (items and upgrades, then tree and gems); the bar moves with
+// time inside a phase, using typical durations, and jumps when a phase really finishes. Estimates, not promises.
+const PHASES = WORKERS > 1 ? [45, 125] : [70, 185];  // seconds, measured on a laptop-class computer
+const rite = {
+  start() {
+    this.t0 = Date.now(); this.phase = 0; this.phaseT0 = this.t0;
+    document.querySelectorAll("#stages li").forEach((li) => { li.className = ""; });
+    $("rite").hidden = false;
+    clearInterval(this.timer); this.timer = setInterval(() => this.draw(), 1000); this.draw();
+  },
+  stage(name, state) { document.querySelector(`#stages li[data-stage="${name}"]`).className = state; },
+  nextPhase() { this.phase += 1; this.phaseT0 = Date.now(); this.draw(); },
+  draw() {
+    const total = PHASES[0] + PHASES[1], el = (Date.now() - this.t0) / 1000;
+    const inPhase = Math.min((Date.now() - this.phaseT0) / 1000 / (PHASES[this.phase] || 1), 0.95);
+    const done = this.phase >= 2 ? 1 : (this.phase === 1 ? PHASES[0] / total : 0) + inPhase * PHASES[this.phase] / total;
+    $("bar").style.width = (done * 100).toFixed(1) + "%";
+    $("elapsed").textContent = clock(el);
+    const left = Math.max(0, total * (1 - done));
+    $("left").textContent = this.phase >= 2 ? "" : left > 90 ? `about ${Math.round(left / 60)} min left` : "about a minute left";
+  },
+  stop() { clearInterval(this.timer); this.draw(); },
+};
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
 
 async function analyse() {
   let xml;
@@ -130,31 +156,49 @@ async function analyse() {
     return;
   }
   $("go").disabled = true;
-  const started = Date.now();
+  rite.start();
   try {
+    rite.stage("read", "now");
     show(glue.first_page(xml));
-    status("Measuring your items and upgrade priorities…", false, started);
+    rite.stage("read", "done"); rite.stage("items", "now"); rite.stage("upgrades", "now");
+    status("The engine is measuring your build. Results appear below as each part finishes.");
     const priorities = (async () => {
       const base = await pool.run("calc.lua", [xml]);
       const jobs = JSON.parse(glue.plan(xml, base));
       glue.priorities_done(await pool.run("calc.lua", jobs));
+      rite.stage("upgrades", "done");
     })();
-    const [, items] = await Promise.all([priorities, pool.run("analyse.lua", [xml], "items")]);
-    show(glue.items_done(xml, items));
-    status("Items done. Measuring your passive tree and gems…", false, started);
+    const items = pool.run("analyse.lua", [xml], "items").then((r) => { rite.stage("items", "done"); return r; });
+    const [, itemData] = await Promise.all([priorities, items]);
+    show(glue.items_done(xml, itemData));
+    rite.nextPhase(); rite.stage("tree", "now"); rite.stage("gems", "now");
     const [tree, gems] = await Promise.all([
-      pool.run("analyse.lua", [xml], "tree"),
-      pool.run("analyse.lua", [xml], "gems"),
+      pool.run("analyse.lua", [xml], "tree").then((r) => { rite.stage("tree", "done"); return r; }),
+      pool.run("analyse.lua", [xml], "gems").then((r) => { rite.stage("gems", "done"); return r; }),
     ]);
     show(glue.all_done(xml, tree, gems));
-    const s = Math.round((Date.now() - started) / 1000);
-    status(`Done in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}.`);
+    rite.nextPhase(); rite.stop();
+    status(`The tome is complete: measured in ${clock((Date.now() - rite.t0) / 1000)}.`);
   } catch (e) {
+    rite.stop();
     status("Something went wrong: " + e.message, true);
   } finally {
     $("go").disabled = false;
   }
 }
 
+async function example() {
+  try {
+    const html = await (await fetch("example.html")).text();
+    $("rite").hidden = true;
+    show(html);
+    status("Showing an example build (a level 60 Infernalist). Paste your own code to measure yours.");
+    $("divider").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  } catch (e) {
+    status("Couldn't load the example: " + e.message, true);
+  }
+}
+
 $("go").addEventListener("click", analyse);
+$("example").addEventListener("click", example);
 setup();

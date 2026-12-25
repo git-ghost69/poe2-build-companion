@@ -1,4 +1,6 @@
-# PoE2 Build Companion
+# Tome of Exile
+
+*Build advice for Path of Exile 2* (repository name: poe2-build-companion).
 
 Point it at a Path of Exile 2 build and see where it's weak. Reusable each season: update `season.json`
 (and PoB itself), not the code.
@@ -44,10 +46,10 @@ The browser version also uses:
   based on [Lua](https://www.lua.org), MIT) and the LuaJIT compatibility shims that `browser/compat.lua` starts from.
 - [luautf8](https://github.com/starwing/luautf8) (MIT).
 - [Pyodide](https://pyodide.org) (MPL 2.0), loaded from the jsDelivr CDN.
-- [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License 1.1, `assets/OFL-Cinzel.txt`),
-  embedded in the pages.
+- [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Alegreya](https://github.com/huertatipografica/Alegreya) fonts
+  (SIL Open Font License 1.1, `assets/OFL-*.txt`), embedded in the pages.
 
-The look (`theme.py`: stone, parchment, gold headings, embers) is original and drawn in code. It uses no
+The look (`theme.py`: stone, parchment, gold headings, embers) and the emblem (`assets/emblem.svg`) are original. It uses no
 Grinding Gear Games art, logos, icons or fonts: their terms reserve those, and fan tools mustn't look official.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
@@ -83,5 +85,8 @@ python3 -m http.server -d browser/site 8770   # open http://localhost:8770
 - **Speed:** about 4 minutes for the Witch build with one worker (first results after about 1 minute);
   each engine run peaks near 1.5 GB, so two workers run at once only when the browser reports 8 GB+ of
   memory (`?workers=2` forces it). Results match the laptop tool.
+- **Example build:** `tools/make_example.py` measures `examples/infernalist-60.xml` (its import ID removed) once and
+  saves the results; `build_site.sh` draws them in the current look as `example.html`. Rerun it each season.
+- **Look:** `theme.py` (shared with the laptop and phone dashboards), `assets/` (emblem, fonts, share card).
 - **Publishing:** `.github/workflows/pages.yml` rebuilds the site and publishes it on GitHub Pages on every
   push to `main`. New season: bump `POB_TAG` there (and `season.json`).

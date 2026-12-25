@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve the PoE2 Build Companion.
+Thanks for helping improve Tome of Exile.
 
 ## Licensing your contribution
 
