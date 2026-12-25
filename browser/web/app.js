@@ -95,10 +95,26 @@ function status(text, isError = false, started = null) {
   if (started) timer = setInterval(draw, 1000);
 }
 
+// The dashboard sits in an iframe sized to its content, so the page has one scrollbar.
+// Each update keeps the scroll position and which sections were open.
+function sectionName(d) { const s = d.querySelector("summary"); return s ? s.textContent.trim() : ""; }
+
 function show(html) {
   const frame = $("result");
-  const y = frame.contentWindow ? frame.contentWindow.scrollY : 0;
-  frame.onload = () => frame.contentWindow.scrollTo(0, y);
+  const open = {};
+  frame.contentDocument?.querySelectorAll("details").forEach((d) => { open[sectionName(d)] = d.open; });
+  const y = window.scrollY;
+  if (frame.offsetHeight) frame.style.minHeight = frame.offsetHeight + "px"; // no jump while the new page loads
+  frame.onload = () => {
+    const doc = frame.contentDocument;
+    doc.querySelectorAll("details").forEach((d) => { if (sectionName(d) in open) d.open = open[sectionName(d)]; });
+    doc.documentElement.style.overflowY = "hidden";
+    const fit = () => { frame.style.height = doc.documentElement.offsetHeight + "px"; };
+    new ResizeObserver(fit).observe(doc.documentElement); // sections opening, narrower screens
+    fit();
+    frame.style.minHeight = "";
+    window.scrollTo(0, y);
+  };
   frame.srcdoc = html;
   frame.hidden = false;
 }
