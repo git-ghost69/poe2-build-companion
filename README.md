@@ -44,6 +44,11 @@ The browser version also uses:
   based on [Lua](https://www.lua.org), MIT) and the LuaJIT compatibility shims that `browser/compat.lua` starts from.
 - [luautf8](https://github.com/starwing/luautf8) (MIT).
 - [Pyodide](https://pyodide.org) (MPL 2.0), loaded from the jsDelivr CDN.
+- [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License 1.1, `assets/OFL-Cinzel.txt`),
+  embedded in the pages.
+
+The look (`theme.py`: stone, parchment, gold headings, embers) is original and drawn in code. It uses no
+Grinding Gear Games art, logos, icons or fonts: their terms reserve those, and fan tools mustn't look official.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 

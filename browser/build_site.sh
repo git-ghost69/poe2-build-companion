@@ -7,12 +7,14 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
 SITE="$HERE/site"
 "$HERE/build.sh" web
-rm -rf "$SITE"; mkdir -p "$SITE/py/engine"
+rm -rf "$SITE"; mkdir -p "$SITE/py/engine" "$SITE/py/assets"
 cp "$HERE/.build/web/lua.js" "$HERE/.build/web/lua.wasm" "$SITE/"
 cp "$HERE/web/index.html" "$HERE/web/app.js" "$HERE/web/worker.js" "$SITE/"
 python3 "$HERE/pack.py" "$SITE/engine.pack.gz"
+# The paste page shares the dashboard's look (theme.py): stone, parchment, gold headings, embers
+(cd "$ROOT" && python3 -c "import theme; open('$SITE/theme.css','w').write(theme.css(dashboard=False)); open('$SITE/embers.js','w').write(theme.EMBERS_JS)")
 # The companion's own Python, unchanged, plus the page's glue
-PY=(dashboard.py pob_decode.py priorities.py items_report.py tree_report.py gems_report.py crafting.py summary.py season.json)
+PY=(dashboard.py pob_decode.py priorities.py items_report.py tree_report.py gems_report.py crafting.py summary.py theme.py season.json assets/cinzel.woff2)
 for f in "${PY[@]}"; do cp "$ROOT/$f" "$SITE/py/$f"; done
 cp "$ROOT/engine/__init__.py" "$SITE/py/engine/__init__.py"
 cp "$HERE/web/glue.py" "$SITE/py/glue.py"

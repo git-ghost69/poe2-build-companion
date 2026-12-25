@@ -60,10 +60,10 @@ async function loadPython() {
   const py = await loadPyodide({ indexURL: PYODIDE });
   const files = await (await fetch("py/files.json")).json();
   for (const name of files) {
-    const text = await (await fetch("py/" + name)).text();
+    const data = new Uint8Array(await (await fetch("py/" + name)).arrayBuffer()); // bytes: the font is binary
     const path = "/home/pyodide/app/" + name;
     py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
-    py.FS.writeFile(path, text);
+    py.FS.writeFile(path, data);
   }
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide/app')");
   return py.pyimport("glue");
@@ -109,6 +109,7 @@ function show(html) {
     const doc = frame.contentDocument;
     doc.querySelectorAll("details").forEach((d) => { if (sectionName(d) in open) d.open = open[sectionName(d)]; });
     doc.documentElement.style.overflowY = "hidden";
+    doc.documentElement.classList.add("embedded"); // the page behind shows through, embers included
     const fit = () => { frame.style.height = doc.documentElement.offsetHeight + "px"; };
     new ResizeObserver(fit).observe(doc.documentElement); // sections opening, narrower screens
     fit();
@@ -117,6 +118,7 @@ function show(html) {
   };
   frame.srcdoc = html;
   frame.hidden = false;
+  $("divider").hidden = false;
 }
 
 async function analyse() {

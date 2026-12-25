@@ -20,6 +20,7 @@ import gems_report
 import items_report
 import priorities
 import summary
+import theme
 import tree_report
 from pob_decode import HERE, checks, fmt, load_xml, parse_item, stats
 
@@ -367,6 +368,7 @@ def build_page(xml, live_note="", analysis=None):
         flags=flag_html, tiles="".join(tiles), resists=res_rows, hits=hits,
         skills="".join(skill_cards), gear="".join(gear_cards), tree_link=tree_link,
         story=story, todo=todo_html, detail=detail,
+        style=theme.css(), embers=theme.EMBERS_JS,
         live=(LIVE_JS if live_note else ""),
         live_note=(f'<div class="live small">● {escape(live_note)}</div>' if live_note else ""))
 
@@ -404,64 +406,9 @@ LIVE_JS = """<script>
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
-<style>
-:root {{ --bg:#111214; --surface:#191919; --line:#2a2b2e; --ink:#efefef; --ink2:#9c9c9c; --accent:#3d8bfd; --track:#2b3440;
-  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d; --def:#53c556; }}
-@media (prefers-color-scheme: light) {{ :root {{ --bg:#f4f4f5; --surface:#fff; --line:#e3e3e6; --ink:#191919; --ink2:#666;
-  --track:#dde7f5; --def:#006c10; }} }}
-* {{ box-sizing:border-box }}
-body {{ margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif }}
-main {{ max-width:1200px; margin:0 auto; padding:24px }}
-h1 {{ font-size:24px; margin:0 }} h2 {{ font-size:15px; margin:28px 0 10px; color:var(--ink2); font-weight:600; letter-spacing:.02em }}
-.top {{ display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px }}
-a {{ color:var(--accent) }} .muted {{ color:var(--ink2) }} .small {{ font-size:12px }}
-.panel {{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px 16px }}
-.flags ul {{ list-style:none; margin:0; padding:0; display:grid; gap:6px }}
-.badge {{ display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; font-size:11px; font-weight:700; color:#fff }}
-.badge.good {{ background:var(--good) }} .badge.warning {{ background:var(--warning); color:#0b0b0b }} .badge.critical {{ background:var(--critical) }}
-.tiles {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px }}
-.tile {{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px }}
-.tile.wide {{ grid-column:span 2 }}
-.t-label {{ color:var(--ink2); font-size:12px }} .t-value {{ font-size:22px; font-weight:600 }} .t-sub {{ color:var(--ink2); font-size:12px }}
-.meter-row {{ display:grid; grid-template-columns:90px 1fr 230px; gap:12px; align-items:center; padding:6px 0 }}
-.meter-row:focus {{ outline:2px solid var(--accent); outline-offset:2px; border-radius:4px }}
-.m-track {{ position:relative; height:12px; background:var(--track); border-radius:6px }}
-.m-track.thin {{ height:8px; margin:6px 0 4px }}
-.m-fill {{ height:100%; border-radius:6px }}
-.m-fill.good {{ background:var(--good) }} .m-fill.warning {{ background:var(--warning) }} .m-fill.critical {{ background:var(--critical) }} .m-fill.accent {{ background:var(--accent) }}
-.m-cap {{ position:absolute; top:-4px; bottom:-4px; border-left:1.5px dashed var(--ink2) }}
-.cards {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px }}
-.card {{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px }}
-.c-head {{ display:flex; justify-content:space-between; gap:8px; align-items:baseline; margin-bottom:2px }}
-.slot {{ font-size:12px; color:var(--ink2); text-transform:uppercase; letter-spacing:.05em }}
-.rarity {{ font-size:11px; padding:1px 7px; border-radius:9px; border:1px solid var(--line) }}
-.r-unique {{ border-color:#c07a2c }} .r-rare {{ border-color:#c9b23a }} .r-magic {{ border-color:#5b7fd6 }}
-ul.mods, ul.sups {{ margin:8px 0 0; padding-left:18px }} ul.mods li {{ margin:2px 0 }}
-li.def {{ color:var(--def) }}
-.slot-note {{ margin-top:6px; font-size:12px }}
-.live {{ color:var(--good); margin-bottom:6px }}
-.two {{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px }}
-.wide-name {{ font-size:13px }}
-.two .meter-row {{ grid-template-columns:190px 1fr 140px }}
-ol.acts {{ margin:8px 0 0; padding-left:20px }} ol.acts li {{ margin:4px 0 }}
-details {{ margin:10px 0 }}
-summary {{ cursor:pointer; font-weight:600; padding:10px 14px; background:var(--surface); border:1px solid var(--line); border-radius:10px }}
-details[open] > summary {{ margin-bottom:10px }}
-.story p {{ margin:0 0 8px; font-size:15px; line-height:1.55 }} .story p:last-child {{ margin:0 }}
-.chip {{ display:inline-block; font-size:11px; padding:0 6px; border-radius:8px; border:1px solid var(--line); color:var(--ink2); white-space:nowrap }}
-.chip.good {{ border-color:var(--good); color:var(--def) }} .chip.warning {{ border-color:var(--warning) }} .chip.critical {{ border-color:var(--critical); color:var(--critical) }}
-.verdict {{ font-size:12px; font-weight:600 }}
-.rule {{ margin-top:8px; padding:6px 8px; border-left:3px solid var(--accent); background:var(--bg) }}
-.rule.craft {{ border-left-color:var(--warning) }}
-.rule ul, ul.nodes {{ margin:2px 0 4px; padding-left:18px }} .r-row {{ margin-top:4px }}
-ul.nodes li {{ margin:6px 0 }} .cards.two {{ grid-template-columns:repeat(auto-fit,minmax(340px,1fr)) }}
-details.inner {{ margin-top:8px }}
-.lose {{ margin-top:8px; padding:6px 8px; border-left:3px solid var(--critical); background:var(--bg) }}
-.legend {{ font-size:12px; color:var(--ink2); margin-top:6px }}
-@media (max-width:640px) {{ main {{ padding:12px }} .chip {{ white-space:normal }} .two .meter-row {{ grid-template-columns:1fr auto; grid-template-areas:"name fig" "bar bar"; row-gap:4px }} .two .m-name {{ grid-area:name }} .two .m-track {{ grid-area:bar }} .two .m-fig {{ grid-area:fig; grid-column:auto; text-align:right }} .cards, .cards.two {{ grid-template-columns:1fr }} .two {{ grid-template-columns:1fr }} .meter-row {{ grid-template-columns:70px 1fr }} .m-fig {{ grid-column:1/-1 }} .tile.wide {{ grid-column:span 1 }} }}
-</style></head>
+<style>{style}</style></head>
 <body><main>
-{live_note}<div class="top"><h1>{title}</h1><div class="muted small">{tree_link}</div></div>
+{live_note}<div class="top"><h1 class="gold">{title}</h1><div class="muted small">{tree_link}</div></div>
 <div class="muted small">Season data: {season} · resist penalty in PoB: {penalty} (numbers below include it)</div>
 
 <h2>THE SHORT VERSION</h2>
@@ -490,7 +437,7 @@ details.inner {{ margin-top:8px }}
 <div class="legend">Green lines = life, energy shield or resistance mods.</div>
 <div class="cards" style="margin-top:8px">{gear}</div>
 </details>
-</main>{live}</body></html>
+</main><script>{embers}</script>{live}</body></html>
 """
 
 

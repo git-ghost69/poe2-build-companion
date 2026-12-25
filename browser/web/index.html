@@ -4,43 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PoE2 Build Companion</title>
+<link rel="stylesheet" href="theme.css">
 <style>
-  :root { --bg:#111214; --surface:#191919; --line:#2a2b2e; --ink:#efefef; --ink2:#9c9c9c; --accent:#3d8bfd; --critical:#dc3c3d; }
-  @media (prefers-color-scheme: light) { :root { --bg:#f4f4f5; --surface:#fff; --line:#e3e3e6; --ink:#191919; --ink2:#666; } }
-  * { box-sizing: border-box }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif }
-  header { max-width:1200px; margin:0 auto; padding:16px 24px 12px }
-  h1 { font-size:20px; margin:0 0 4px }
-  .muted { color:var(--ink2); font-size:13px }
-  textarea { width:100%; height:64px; margin-top:10px; padding:8px; resize:vertical; background:var(--surface);
-    color:var(--ink); border:1px solid var(--line); border-radius:8px; font:12px/1.4 ui-monospace, monospace }
-  .row { display:flex; gap:12px; align-items:center; margin-top:8px; flex-wrap:wrap }
-  button { padding:8px 18px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:15px; cursor:pointer }
-  button:disabled { opacity:.5; cursor:default }
-  #status { font-size:14px; color:var(--ink2); white-space:pre-wrap }
-  #status.error { color:var(--critical) }
-  iframe { display:block; width:100%; height:100vh; border:0; border-top:1px solid var(--line) }
+  header { position:relative; z-index:1; max-width:760px; margin:28px auto 18px; padding:26px 30px 22px; text-align:center }
+  .frame { border:1px solid var(--gold-lo); outline:1px solid rgba(141,106,46,.45); outline-offset:-6px; position:relative }
+  .frame::before, .frame::after { content:"◆"; position:absolute; left:50%; transform:translateX(-50%); color:var(--gold); font-size:11px;
+    line-height:1; background:var(--stone); padding:0 8px; text-shadow:0 0 8px rgba(214,140,50,.5) }
+  .frame::before { top:-6px } .frame::after { bottom:-6px }
+  h1 { font-size:34px; font-weight:700; letter-spacing:.06em; margin:0 0 2px; line-height:1.15 }
+  .sub { font:13px var(--head); letter-spacing:.3em; color:var(--gold-lo); margin-bottom:14px; text-transform:uppercase }
+  .lead { color:var(--ink2); max-width:560px; margin:0 auto }
+  textarea { display:block; width:100%; height:76px; margin:18px 0 0; padding:10px 12px; resize:vertical; color:var(--ink);
+    background:rgba(0,0,0,.45); border:1px solid var(--line); border-radius:2px; box-shadow:inset 0 2px 8px rgba(0,0,0,.7);
+    font:12px/1.4 ui-monospace,monospace }
+  textarea::placeholder { color:var(--ink2); font-family:var(--serif); font-size:14px }
+  textarea:focus { border-color:var(--gold); outline:none; box-shadow:inset 0 2px 8px rgba(0,0,0,.7), 0 0 0 1px var(--gold-lo), 0 0 16px rgba(214,140,50,.2) }
+  .row { display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:16px }
+  button { font:700 15px var(--head); letter-spacing:.22em; text-transform:uppercase; color:var(--gold-hi); padding:12px 44px; cursor:pointer;
+    background:linear-gradient(180deg,#3a2c1c,#1d1610); border:1px solid var(--gold-lo); border-radius:2px;
+    box-shadow:inset 0 1px 0 rgba(255,220,150,.18), inset 0 -2px 6px rgba(0,0,0,.6), 0 3px 10px rgba(0,0,0,.6);
+    text-shadow:0 1px 0 #000, 0 0 10px rgba(240,170,70,.35); transition:box-shadow .2s, color .2s, border-color .2s }
+  button:hover:not(:disabled), button:focus-visible { color:#fff3d0; border-color:var(--gold);
+    box-shadow:inset 0 1px 0 rgba(255,220,150,.25), inset 0 -2px 6px rgba(0,0,0,.6), 0 0 18px rgba(230,120,30,.45), 0 3px 10px rgba(0,0,0,.6) }
+  button:disabled { opacity:.45; cursor:default }
+  #status { font-size:14px; color:var(--ink2); white-space:pre-wrap; min-height:1.5em }
+  #status.error { color:#ef6a5c }
+  iframe { position:relative; z-index:1; display:block; width:100%; height:100vh; border:0 }
+  .divider { position:relative; z-index:1; height:1px; max-width:1150px; margin:0 auto; background:linear-gradient(90deg,transparent,var(--gold-lo),transparent) }
+  footer { position:relative; z-index:1; max-width:760px; margin:0 auto; padding:16px 24px 32px; text-align:center; font-size:13px }
   @media (max-width:640px) {
-    header, footer { padding-left:12px; padding-right:12px }
-    h1 { font-size:18px }
-    textarea { font-size:16px; height:72px }  /* 16px stops phones zooming in when you tap it */
-    .row { flex-direction:column; align-items:stretch; gap:6px }
-    button { padding:12px; font-size:16px }
+    header { margin:12px; padding:20px 16px 18px }
+    h1 { font-size:25px } .sub { font-size:11px; letter-spacing:.2em }
+    textarea { font-size:16px; height:84px }  /* 16px stops phones zooming in when you tap it */
+    .row { align-items:stretch } button { padding:14px }
+    footer { padding:14px 16px 28px }
   }
-  footer { max-width:1200px; margin:0 auto; padding:8px 24px 24px }
 </style>
 </head>
 <body>
-<header>
-  <h1>PoE2 Build Companion</h1>
-  <div class="muted">Paste a Path of Building build code to see what's working, what isn't, and what to change next.
+<header class="slab frame">
+  <h1 class="gold">PoE2 Build Companion</h1>
+  <div class="sub">A build reckoning</div>
+  <div class="lead">Paste a Path of Building build code to see what's working, what isn't, and what to change next.
     Your build is measured in your browser: it isn't uploaded anywhere.</div>
-  <textarea id="code" placeholder="In Path of Building: Import/Export Build → Generate → Copy, then paste here" spellcheck="false"></textarea>
-  <div class="row"><button id="go" disabled>Analyse</button><span id="status"></span></div>
+  <textarea id="code" aria-label="Path of Building build code" placeholder="In Path of Building: Import/Export Build → Generate → Copy, then paste here" spellcheck="false"></textarea>
+  <div class="row"><button id="go" disabled>Analyse</button><span id="status" role="status"></span></div>
 </header>
+<div class="divider" hidden id="divider"></div>
 <iframe id="result" title="Build dashboard" scrolling="no" hidden></iframe>
 <footer class="muted">Calculations by <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2">Path of Building</a> (MIT).
-  Not affiliated with or endorsed by Grinding Gear Games.</footer>
+  Free and open source: <a href="https://github.com/git-ghost69/poe2-build-companion">code on GitHub</a>.<br>
+  This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</footer>
+<script src="embers.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
