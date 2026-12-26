@@ -20,42 +20,42 @@
 <link rel="stylesheet" href="theme.css">
 <style>
   header { position:relative; z-index:1; max-width:800px; margin:30px auto 0; padding:22px 34px 24px; text-align:center }
-  .emblem { display:block; width:96px; height:96px; margin:0 auto 6px; image-rendering:pixelated;
-    filter:drop-shadow(4px 4px 0 rgba(0,0,0,.6)) drop-shadow(0 0 22px rgba(255,137,51,.35)) }
+  .emblem { display:block; width:120px; height:120px; margin:0 auto 6px; image-rendering:pixelated;
+    filter:drop-shadow(4px 4px 0 rgba(0,0,0,.7)) drop-shadow(0 0 20px rgba(184,39,28,.4)) }
   h1 { font-size:54px; font-weight:700; letter-spacing:.03em; margin:0; line-height:1 }
   .sub { font:700 16px var(--head); letter-spacing:.14em; color:var(--gold-lo); margin:10px 0 16px; text-transform:uppercase; text-shadow:2px 2px 0 #000 }
   .lead { color:var(--ink2); max-width:560px; margin:0 auto; font-size:18px }
   textarea { display:block; width:100%; height:84px; margin:20px 0 0; padding:9px 12px; resize:vertical; color:var(--ink);
-    border:6px solid transparent; border-image:var(--inset) 2 / 6px stretch; background:#0b0d18 padding-box;
+    border:6px solid transparent; border-image:var(--inset) 2 / 6px stretch; background:#060508 padding-box;
     font:12px/1.4 ui-monospace,monospace }
   textarea::placeholder { color:var(--ink2); font:16px var(--serif) }
   textarea:focus { outline:3px solid var(--gold); outline-offset:2px }
   .row { display:flex; justify-content:center; align-items:center; gap:16px; margin-top:18px; flex-wrap:wrap }
-  button { font:700 20px var(--head); letter-spacing:.08em; text-transform:uppercase; color:#2b1d18; padding:8px 34px; cursor:pointer;
-    border:6px solid transparent; border-image:var(--btn) 2 / 6px stretch; background:linear-gradient(180deg,#ffd76a,#f0b541 55%,#cf752b) padding-box;
-    text-shadow:1px 1px 0 rgba(255,255,255,.4); filter:drop-shadow(4px 4px 0 rgba(0,0,0,.55)); transition:transform .05s steps(1) }
-  button:hover:not(:disabled), button:focus-visible { background:linear-gradient(180deg,#fff0a0,#ffd76a 55%,#f0b541) padding-box; outline:none }
+  button { font:700 20px var(--head); letter-spacing:.08em; text-transform:uppercase; color:#ecdcc0; padding:8px 34px; cursor:pointer;
+    border:6px solid transparent; border-image:var(--btn) 2 / 6px stretch; background:linear-gradient(180deg,#86261b,#621a13 55%,#3f0f0c) padding-box;
+    text-shadow:2px 2px 0 #000; filter:drop-shadow(4px 4px 0 rgba(0,0,0,.7)); transition:transform .05s steps(1) }
+  button:hover:not(:disabled), button:focus-visible { background:linear-gradient(180deg,#a3352a,#7a2119 55%,#4f130f) padding-box; outline:none }
   button:active:not(:disabled) { transform:translate(3px,3px); filter:drop-shadow(1px 1px 0 rgba(0,0,0,.55)) }
   button:disabled { filter:grayscale(.8) brightness(.6); cursor:default }
-  button.quiet { font-size:15px; padding:6px 18px; color:var(--gold); background:#1b1e33 padding-box; border-image:var(--btn2) 2 / 6px stretch; text-shadow:2px 2px 0 #000 }
-  button.quiet:hover, button.quiet:focus-visible { background:#262a47 padding-box; color:var(--gold-hi) }
+  button.quiet { font-size:15px; padding:6px 18px; color:var(--gold); background:#121115 padding-box; border-image:var(--btn2) 2 / 6px stretch; text-shadow:2px 2px 0 #000 }
+  button.quiet:hover, button.quiet:focus-visible { background:#1d1b21 padding-box; color:var(--gold-hi) }
   #status { margin-top:14px; font-size:16px; color:var(--ink2); white-space:pre-wrap; min-height:1.5em }
-  #status.error { color:#ff6b5e }
+  #status.error { color:#e8604c }
 
   /* progress while the engine works */
   .rite { margin:16px auto 0; max-width:540px; text-align:left }
-  .bar { position:relative; height:24px; border:6px solid transparent; border-image:var(--inset) 2 / 6px stretch; background:#0b0d18 padding-box; overflow:hidden }
+  .bar { position:relative; height:24px; border:6px solid transparent; border-image:var(--inset) 2 / 6px stretch; background:#060508 padding-box; overflow:hidden }
   .bar i { position:absolute; inset:0 auto 0 0; width:0; transition:width .9s steps(6);
-    background:repeating-linear-gradient(90deg,#ff8933 0 9px,#e64539 9px 12px); box-shadow:inset 0 3px 0 #ffee83 }
+    background:repeating-linear-gradient(90deg,#a92e17 0 9px,#5e110c 9px 12px); box-shadow:inset 0 3px 0 #dc5f1b }
   .rite-time { display:flex; justify-content:space-between; font:700 14px var(--num); color:var(--ink2); margin:6px 0 8px }
   .rite ol { list-style:none; margin:0; padding:0; display:grid; gap:4px }
   .rite li { display:flex; align-items:center; gap:10px; color:var(--ink2); font-size:16px }
-  .rite li::before { content:""; width:10px; height:10px; border:2px solid #4c5378; background:#0b0d18; flex:none }
+  .rite li::before { content:""; width:10px; height:10px; border:2px solid #3a3640; background:#060508; flex:none }
   .rite li.now { color:var(--ink) }
-  .rite li.now::before { background:#ff8933; border-color:#ffee83; animation:flicker .5s steps(2) infinite }
+  .rite li.now::before { background:#dc5f1b; border-color:#f5a23a; animation:flicker .5s steps(2) infinite }
   .rite li.done { color:var(--gold) }
-  .rite li.done::before { background:var(--gold); border-color:#ffee83 }
-  @keyframes flicker { 50% { background:#e64539 } }
+  .rite li.done::before { background:var(--gold); border-color:var(--gold-hi) }
+  @keyframes flicker { 50% { background:#931f12 } }
   @media (prefers-reduced-motion: reduce) { .rite li.now::before { animation:none } .bar i { transition:none } }
 
   .corridor { max-width:none; margin-top:30px }
@@ -66,8 +66,8 @@
   .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
   .step { padding:14px 18px }
   .step b { display:flex; align-items:center; gap:12px; font:700 18px var(--head); color:var(--gold); margin-bottom:8px; text-shadow:2px 2px 0 #000 }
-  .step b span { display:inline-grid; place-items:center; width:30px; height:30px; flex:none; color:#2b1d18; text-shadow:none;
-    font:700 15px var(--num); background:#f0b541; box-shadow:inset -3px -3px 0 #cf752b, inset 3px 3px 0 #ffee83 }
+  .step b span { display:inline-grid; place-items:center; width:30px; height:30px; flex:none; color:#ecdcc0; text-shadow:1px 1px 0 #000;
+    font:700 15px var(--num); background:#621a13; box-shadow:inset -3px -3px 0 #3f0f0c, inset 3px 3px 0 #a3352a }
   .step p { margin:0; color:var(--ink2) }
   .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:16px }
   .fact { padding:12px 18px; font-size:16px }
@@ -79,7 +79,7 @@
   @media (max-width:760px) { .steps, .facts { grid-template-columns:1fr } }
   @media (max-width:640px) {
     header { margin:16px 10px 0; padding:16px 14px 18px }
-    .emblem { width:72px; height:72px } h1 { font-size:36px } .sub { font-size:13px; letter-spacing:.08em } .lead { font-size:16px }
+    .emblem { width:80px; height:80px } h1 { font-size:36px } .sub { font-size:13px; letter-spacing:.08em } .lead { font-size:16px }
     textarea { font-size:16px; height:90px }  /* 16px stops phones zooming in when you tap it */
     .row { flex-direction:column; align-items:stretch } button { padding:10px }
     .corridor { margin-top:20px; height:140px } .guide { padding:0 12px } footer { padding:16px 16px 30px }

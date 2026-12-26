@@ -1,9 +1,8 @@
-"""The look: a retro pixel dungeon. Brick walls, pixel-bordered windows, parchment scrolls, a pixel font for
-headings, square embers, and an animated corridor where a knight and a sorcerer hold off shambling undead.
+"""The look: a grim pixel dungeon. Near-black stone, worn iron frames, aged vellum, a pixel font for headings,
+sparse embers, and an animated corridor where a knight and an occultist hold off starving ghouls by firelight.
 
 All art is original and drawn in code (pixelart.py sprites, SVG bricks and borders, canvas animation):
-no Grinding Gear Games assets, and no other game's characters or sprites. Colours lean on the Rosy 42
-palette by PineappleOnPizza. Fonts: Pixelify Sans for headings, Silkscreen for numbers (its digits are clearer)
+no Grinding Gear Games assets, and no other game's characters or sprites. Fonts: Pixelify Sans for headings, Silkscreen for numbers (its digits are clearer)
 and Alegreya for reading (all SIL Open Font License, assets/OFL-*.txt), embedded so nothing is fetched elsewhere.
 
 Used by dashboard.py (laptop, phone and the website's dashboard) and, through browser/build_site.sh,
@@ -34,7 +33,7 @@ def _pixels(w, h, rects, scale):
 
 def _bricks():
     """A 32 x 16 tile of dungeon bricks (two courses, the second offset), with a few chips and cracks."""
-    mortar, face, top, low = "#0f1120", "#202339", "#2a2e4a", "#191b2d"
+    mortar, face, top, low = "#050407", "#141317", "#1c1a20", "#0d0c10"
     rects = [(0, 0, 32, 16, mortar)]
     for row, xs in ((0, (0, 16)), (8, (-8, 8, 24))):
         for x in xs:
@@ -42,7 +41,7 @@ def _bricks():
             rects += [(x0, row, w, 7, face), (x0, row, w, 1, top), (x0, row + 6, w, 1, low)]
     rnd = random.Random(7)
     for _ in range(14):  # chips and speckles so the wall isn't flat
-        rects.append((rnd.randrange(32), rnd.randrange(16), 1, 1, rnd.choice(("#2f3454", "#15172a", "#262a44"))))
+        rects.append((rnd.randrange(32), rnd.randrange(16), 1, 1, rnd.choice(("#232027", "#0a090c", "#19171c"))))
     return _pixels(32, 16, rects, 3)
 
 
@@ -84,9 +83,9 @@ def emblem_uri():
 # Colours, textures and pixel chrome shared by every page
 BASE = """
 :root { color-scheme:dark;
-  --stone:#0f1120; --slab:#1b1e33; --slab-hi:#262a47; --line:#3a3f5e; --gold:#f0b541; --gold-hi:#ffee83; --gold-lo:#cf752b;
-  --ink:#dfe0e8; --ink2:#a3a7c2; --accent:#f0b541; --track:#262a44; --bg:rgba(0,0,0,.3); --soul:#92e8c0;
-  --good:#63ab3f; --def:#92d86a; --warning:#f0b541; --serious:#ff8933; --critical:#e64539;
+  --stone:#09080b; --slab:#121115; --slab-hi:#19171d; --line:#322e36; --gold:#c29a55; --gold-hi:#e2cf9f; --gold-lo:#7d5c2c;
+  --ink:#d6cfbf; --ink2:#8e877a; --accent:#c9a15a; --track:#1f1c22; --bg:rgba(0,0,0,.35); --soul:#5fb3c4; --blood:#9b2217;
+  --good:#5f8f3c; --def:#8fbf6a; --warning:#c9962e; --serious:#c4561c; --critical:#c8392b;
   --head:'Pixelify Sans','Courier New',monospace; --num:'Silkscreen','Pixelify Sans',monospace;
   --serif:'Alegreya','Iowan Old Style','Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;
   --inset:%B_INSET%; --btn:%B_BTN%; --btn2:%B_SLAB%; }
@@ -94,26 +93,26 @@ BASE = """
 [hidden] { display:none !important }
 html { background:var(--stone) }
 body { margin:0; color:var(--ink); font:16px/1.5 var(--serif); font-variant-numeric:lining-nums;
-  background:radial-gradient(ellipse at 50% 0%, rgba(255,137,51,.10), transparent 55%),
-    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(5,6,14,.75) 100%), %BRICKS% repeat, var(--stone);
+  background:radial-gradient(ellipse at 50% 0%, rgba(150,40,20,.10), transparent 55%),
+    radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(2,2,3,.85) 100%), %BRICKS% repeat, var(--stone);
   background-attachment:scroll }
 html.embedded, html.embedded body { background:transparent }
 a { color:var(--accent) } a:hover { color:var(--gold-hi) }
 :focus-visible { outline:3px solid var(--gold); outline-offset:2px }
 .num { font-family:var(--num) }
-.gold { font-family:var(--head); color:var(--gold); text-shadow:3px 3px 0 #3b2027, 0 0 18px rgba(255,137,51,.25) }
+.gold { font-family:var(--head); color:var(--gold-hi); text-shadow:3px 3px 0 #3d0809, 0 0 14px rgba(155,34,23,.35) }
 .pixel { border:6px solid transparent; border-image:%B_SLAB% 2 / 6px stretch; background-clip:padding-box }
 .slab, .tile, .card, details:not(.inner) > summary { border:6px solid transparent; border-image:%B_SLAB% 2 / 6px stretch;
-  background:linear-gradient(180deg,var(--slab-hi),var(--slab) 60%) padding-box; filter:drop-shadow(4px 4px 0 rgba(0,0,0,.45)) }
-.parch, .panel { --gold:#8a4a12; --ink:#2b1d18; --ink2:#5f4536; --line:#b09068; --accent:#8c2a1c; --track:#c9b089; --bg:rgba(110,70,30,.12);
-  --good:#2f6f20; --def:#2f6f20; --warning:#8c5a00; --serious:#9a4a1c; --critical:#a3261b;
+  background:linear-gradient(180deg,var(--slab-hi),var(--slab) 60%) padding-box; filter:drop-shadow(4px 4px 0 rgba(0,0,0,.6)) }
+.parch, .panel { --gold:#5e2c0c; --gold-hi:#5e2c0c; --ink:#1c140d; --ink2:#4a3a2a; --line:#8a7553; --accent:#7a1c12; --track:#a89272; --bg:rgba(60,35,15,.12);
+  --good:#2c5c1a; --def:#2c5c1a; --warning:#7a5000; --serious:#86400f; --critical:#8f1d14;
   color:var(--ink); border:6px solid transparent; border-image:%B_PARCH% 2 / 6px stretch;
-  background:radial-gradient(ellipse at 50% 45%, #f1e2bd, #e2cc9d 70%, #cdb07c) padding-box;
-  box-shadow:inset 0 0 0 3px rgba(255,248,225,.25); filter:drop-shadow(4px 4px 0 rgba(0,0,0,.5)) }
-.parch a:hover, .panel a:hover { color:#4e1209 }
+  background:radial-gradient(ellipse at 50% 40%, #cfbf9a, #b9a47b 65%, #95805a) padding-box;
+  box-shadow:inset 0 0 26px rgba(40,22,8,.45); filter:drop-shadow(4px 4px 0 rgba(0,0,0,.6)) }
+.parch a:hover, .panel a:hover { color:#3d0809 }
 .parch .badge.warning, .panel .badge.warning { color:#fff }
 .frame { border:9px solid transparent; border-image:%B_GOLD% 2 / 9px stretch;
-  background:linear-gradient(180deg,#232744,#171a2c 70%) padding-box; filter:drop-shadow(6px 6px 0 rgba(0,0,0,.55)) }
+  background:linear-gradient(180deg,#16141a,#0d0c10 70%) padding-box; filter:drop-shadow(6px 6px 0 rgba(0,0,0,.7)) }
 .ornament { display:flex; align-items:center; gap:12px }
 .ornament::before, .ornament::after { content:""; flex:1; height:10px }
 .ornament::before { background:%DIAMOND% right center / 10px 10px no-repeat,
@@ -122,9 +121,9 @@ a { color:var(--accent) } a:hover { color:var(--gold-hi) }
   repeating-linear-gradient(90deg,var(--gold-lo) 0 6px,transparent 6px 9px) right center / calc(100% - 14px) 3px no-repeat }
 canvas.embers { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; image-rendering:pixelated }
 canvas.scene { display:block; width:100%; image-rendering:pixelated; image-rendering:crisp-edges }
-.corridor { position:relative; z-index:1; height:186px; margin:0 auto; border-top:6px solid #0b0d18; border-bottom:6px solid #0b0d18;
-  background:linear-gradient(180deg, rgba(0,0,0,.35), transparent 40%),
-    linear-gradient(0deg, #1a1626 0 18px, #0b0d18 18px 21px, transparent 21px), %BRICKS% repeat, #151827;
+.corridor { position:relative; z-index:1; height:186px; margin:0 auto; border-top:6px solid #040306; border-bottom:6px solid #040306;
+  background:linear-gradient(180deg, rgba(0,0,0,.6), transparent 45%), linear-gradient(90deg, rgba(0,0,0,.7), transparent 18%, transparent 82%, rgba(0,0,0,.7)),
+    linear-gradient(0deg, #100e12 0 18px, #050407 18px 21px, transparent 21px), %BRICKS% repeat, #0d0c10;
   image-rendering:pixelated }
 .corridor canvas { position:absolute; inset:0; height:100% }
 @media (forced-colors: active) { canvas.embers, .corridor { display:none } }
@@ -143,7 +142,7 @@ h2::after { background:%DIAMOND% left center / 10px 10px no-repeat,
   repeating-linear-gradient(90deg,var(--gold-lo) 0 6px,transparent 6px 9px) right center / calc(100% - 14px) 3px no-repeat }
 .brand { display:flex; align-items:center; gap:10px; margin:0 0 18px; padding-bottom:12px; border-bottom:3px dashed var(--line);
   font:700 18px var(--head); letter-spacing:.06em; color:var(--gold); text-decoration:none; text-shadow:2px 2px 0 #000 }
-.brand img { width:36px; height:36px; image-rendering:pixelated } .brand small { font:14px var(--serif); letter-spacing:0; color:var(--ink2); margin-left:4px; text-shadow:none }
+.brand img { width:40px; height:40px; image-rendering:pixelated } .brand small { font:14px var(--serif); letter-spacing:0; color:var(--ink2); margin-left:4px; text-shadow:none }
 html.embedded .brand, html.embedded .corridor { display:none }
 .top { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px }
 .muted { color:var(--ink2) } .small { font-size:13px }
@@ -170,7 +169,7 @@ html.embedded .brand, html.embedded .corridor { display:none }
 .c-head { display:flex; justify-content:space-between; gap:8px; align-items:baseline; margin-bottom:4px; padding-bottom:4px; border-bottom:2px dashed var(--line) }
 .slot { font:700 13px var(--num); color:var(--gold); letter-spacing:.04em; text-transform:uppercase; text-shadow:2px 2px 0 #000 }
 .rarity { font-size:11px; padding:1px 7px; border:2px solid var(--line) }
-.r-unique { border-color:#cf752b } .r-rare { border-color:#f0b541 } .r-magic { border-color:#4c6885 }
+.r-unique { border-color:#a8541e } .r-rare { border-color:#b8923e } .r-magic { border-color:#3f5f7a }
 ul.mods, ul.sups { margin:8px 0 0; padding-left:18px; font-size:14.5px } ul.mods li { margin:2px 0 } ul.mods li::marker { content:"▪ "; color:var(--gold-lo) }
 li.def { color:var(--def) }
 .slot-note { margin-top:6px; font-size:13px }
@@ -179,7 +178,7 @@ li.def { color:var(--def) }
 .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px }
 .wide-name { font-size:13.5px }
 .two .meter-row { grid-template-columns:190px 1fr 140px }
-ol.acts { margin:4px 0 0; padding-left:26px } ol.acts li { margin:6px 0 } ol.acts li::marker { font:700 15px var(--num); color:#8c2a1c }
+ol.acts { margin:4px 0 0; padding-left:26px } ol.acts li { margin:6px 0 } ol.acts li::marker { font:700 15px var(--num); color:#7a1c12 }
 details { margin:12px 0 }
 summary { cursor:pointer; font:700 16px var(--head); letter-spacing:.04em; color:var(--gold); padding:8px 14px 8px 34px; list-style:none; position:relative; text-shadow:2px 2px 0 #000 }
 summary::-webkit-details-marker { display:none }
@@ -189,7 +188,7 @@ summary:hover { color:var(--gold-hi) }
 details[open] > summary { margin-bottom:12px }
 .story p { margin:0 0 9px; font-size:16.5px; line-height:1.6 } .story p:last-child { margin:0 }
 .story p:first-child { display:flow-root }
-.story p:first-child::first-letter { font:700 2.7em/0.9 var(--head); float:left; margin:4px 8px 0 0; color:#8c2a1c; text-shadow:3px 3px 0 rgba(0,0,0,.18) }
+.story p:first-child::first-letter { font:700 2.7em/0.9 var(--head); float:left; margin:4px 8px 0 0; color:#7a1c12; text-shadow:3px 3px 0 rgba(0,0,0,.2) }
 .chip { display:inline-block; font:12px/1.5 var(--head); padding:0 6px; border:2px solid var(--line); color:var(--ink2); white-space:nowrap }
 .chip.good { border-color:var(--good); color:var(--def) } .chip.warning { border-color:var(--warning) } .chip.critical { border-color:var(--critical); color:var(--critical) }
 .verdict { font:700 14px var(--head) }
@@ -213,12 +212,12 @@ main > .corridor { margin:40px -24px -24px }
 
 def css(dashboard=True):
     out = font_face() + BASE + (DASHBOARD if dashboard else "")
-    for k, v in {"%BRICKS%": _bricks(), "%DIAMOND%": _diamond("#cf752b", "#ffee83"), "%ARROW%": _arrow("#f0b541"),
-                 "%B_SLAB%": _border("#0b0d18", "#4c5378", "#14172a"),
-                 "%B_PARCH%": _border("#2b1d18", "#fff4d6", "#9c7a4a"),
-                 "%B_GOLD%": _border("#0b0d18", "#ffee83", "#9a5a1c"),
-                 "%B_INSET%": _border("#0b0d18", "#06070e", "#3a3f5e"),
-                 "%B_BTN%": _border("#2b1d18", "#fff4b0", "#9a5a1c")}.items():
+    for k, v in {"%BRICKS%": _bricks(), "%DIAMOND%": _diamond("#7a1c12", "#c8392b"), "%ARROW%": _arrow("#c29a55"),
+                 "%B_SLAB%": _border("#040306", "#3a3640", "#0b0a0d"),
+                 "%B_PARCH%": _border("#1c120a", "#d9caa6", "#5e4a2e"),
+                 "%B_GOLD%": _border("#040306", "#77727c", "#1a181d"),
+                 "%B_INSET%": _border("#040306", "#030204", "#2a272e"),
+                 "%B_BTN%": _border("#040306", "#b8452f", "#2a0808")}.items():
         out = out.replace(k, v)
     return out
 
@@ -230,7 +229,7 @@ EMBERS_JS = """(function () {
   var c = document.createElement("canvas"); c.className = "embers"; c.setAttribute("aria-hidden", "true");
   document.body.insertBefore(c, document.body.firstChild);
   var P = 3, g = c.getContext("2d"), W = 0, H = 0, sparks = [], last = 0;
-  var COLS = ["#ffee83", "#f0b541", "#ff8933", "#e64539"];
+  var COLS = ["#f5a23a", "#dc5f1b", "#a92e17", "#5e110c"];
   function size() { W = Math.ceil(innerWidth / P); H = Math.ceil(innerHeight / P); c.width = W; c.height = H; }
   function spark(anywhere) {
     return { x: Math.random() * W, y: anywhere ? Math.random() * H : H + 2, vy: 4 + Math.random() * 10, sway: 2 + Math.random() * 6,
@@ -241,7 +240,7 @@ EMBERS_JS = """(function () {
     var dt = last ? Math.min((t - last) / 1000, .1) : 0;
     if (last && dt < 1 / 20) { requestAnimationFrame(frame); return; }  // a choppy 20 fps suits pixel art
     last = t;
-    var want = Math.min(50, Math.round(W / 8));
+    var want = Math.min(28, Math.round(W / 14));
     while (sparks.length < want) sparks.push(spark(sparks.length < want / 2 && !dt));
     g.clearRect(0, 0, W, H);
     for (var i = sparks.length - 1; i >= 0; i--) {
@@ -257,8 +256,8 @@ EMBERS_JS = """(function () {
   size(); addEventListener("resize", size); requestAnimationFrame(frame);
 })();"""
 
-# The corridor: torches and a bonfire light the bricks; a knight patrols left of the fire and a sorcerer right
-# of it; undead shamble in from both sides and crumble when the knight strikes or a soul bolt hits.
+# The corridor: sconces and a pyre light the stones; a knight patrols left of the fire and an occultist right
+# of it; ghouls shamble in from both sides and fall when the knight strikes or a cold bolt hits.
 # Draws into every <div class="corridor"><canvas class="scene"></canvas></div>. One still frame when the
 # visitor prefers less motion; paused when off screen or in a background tab.
 SCENE_JS = """(function () {
@@ -286,7 +285,7 @@ SCENE_JS = """(function () {
     }
     return c;
   }
-  var GLOW = { big: [glow(34, "rgba(255,137,51,.18)"), glow(31, "rgba(255,137,51,.18)")], small: [glow(20, "rgba(255,137,51,.16)"), glow(18, "rgba(255,137,51,.16)")] };
+  var GLOW = { big: [glow(40, "rgba(220,95,27,.16)"), glow(37, "rgba(220,95,27,.16)")], small: [glow(20, "rgba(220,95,27,.13)"), glow(18, "rgba(220,95,27,.13)")] };
 
   function Scene(canvas) {
     this.c = canvas; this.g = canvas.getContext("2d"); this.t = 0; this.fx = []; this.foes = []; this.next = 2;
@@ -300,11 +299,17 @@ SCENE_JS = """(function () {
     this.fire = W * .5; this.torches = W < 260 ? [W * .14, W * .86] : [W * .1, W * .3, W * .7, W * .9];
     this.knight = this.knight || { x: W * .3, dir: 1, walk: 0, strike: 0 };
     this.sorc = this.sorc || { x: W * .64, dir: 1, walk: 0, cast: 0 };
-    this.knight.min = W * .2; this.knight.max = W * .42; this.sorc.min = W * .56; this.sorc.max = W * .7;
+    this.chains = [W * .2, W * .41, W * .63, W * .79].map(function (x, i) { return { x: x, len: 10 + (i * 7) % 15 }; });
+    this.skulls = [W * .06, W * .38, W * .92].map(function (x, i) { return { x: x, flip: i % 2 }; });
+    // patrol either side of the fire, never into it (the fire is 30 wide; the figures about 32)
+    this.knight.max = Math.min(W * .42, this.fire - 34); this.knight.min = Math.min(W * .2, this.knight.max - 12);
+    this.sorc.min = Math.max(W * .56, this.fire + 32); this.sorc.max = Math.max(Math.min(W * .7, W - 34), this.sorc.min + 6);
+    this.knight.x = Math.max(this.knight.min, Math.min(this.knight.max, this.knight.x));
+    this.sorc.x = Math.max(this.sorc.min, Math.min(this.sorc.max, this.sorc.x));
   };
   Scene.prototype.spawn = function () {
     var fromRight = Math.random() < .55;
-    this.foes.push({ x: fromRight ? this.W + 4 : -26, dir: fromRight ? -1 : 1, v: 5 + Math.random() * 4, walk: 0, hp: 1 });
+    this.foes.push({ x: fromRight ? this.W + 4 : -30, dir: fromRight ? -1 : 1, v: 5 + Math.random() * 4, walk: 0, hp: 1 });
   };
   Scene.prototype.burst = function (x, y, col) {
     for (var i = 0; i < 14; i++) this.fx.push({ x: x + Math.random() * 12, y: y + Math.random() * 16, vx: (Math.random() - .5) * 20,
@@ -317,10 +322,10 @@ SCENE_JS = """(function () {
       var threat = self.foes.filter(function (f) { return f.hp > 0 && (h === self.knight ? f.dir > 0 : f.dir < 0); })[0];
       if (threat && Math.abs(threat.x - h.x) < (h === self.knight ? 60 : 110)) {
         h.dir = threat.x > h.x ? 1 : -1; h.moving = false;
-        if (h === self.knight && Math.abs(threat.x - h.x) < 22 && h.strike <= 0) { h.strike = .35; threat.hp = 0;
-          self.burst(threat.x, self.floor - 22, ["#a3a7c2", "#686f99", "#3b7d4f", "#ff5277"]); }
+        if (h === self.knight && Math.abs(threat.x + 14 - (h.x + 16)) < 24 && h.strike <= 0) { h.strike = .35; threat.hp = 0;
+          self.burst(threat.x + 6, self.floor - 24, ["#4c5541", "#717a5e", "#7a1210", "#b8271c"]); }
         if (h === self.sorc && h.cast <= 0 && !self.fx.some(function (f) { return f.bolt; })) { h.cast = .5;
-          self.fx.push({ bolt: true, x: h.x + 16, y: self.floor - 16, vx: 70 * h.dir, life: 3, target: threat }); }
+          self.fx.push({ bolt: true, x: h.x + (h.dir > 0 ? 24 : 6), y: self.floor - 39, vx: 70 * h.dir, vy: 14, life: 3, target: threat }); }
       } else {
         h.moving = true; h.x += h.dir * 9 * dt;
         if (h.x > h.max) h.dir = -1; if (h.x < h.min) h.dir = 1;
@@ -331,8 +336,9 @@ SCENE_JS = """(function () {
     this.foes = this.foes.filter(function (f) { return f.hp > 0 && f.x > -40 && f.x < W + 40; });
     this.fx.forEach(function (p) {
       p.life -= dt; p.x += p.vx * dt;
-      if (p.bolt) { if (p.target.hp > 0 && Math.abs(p.x - (p.target.x + 12)) < 4) { p.target.hp = 0; p.life = 0;
-          self.burst(p.target.x, self.floor - 22, ["#92e8c0", "#4fa4b8", "#a3a7c2", "#f5ffe8"]); } }
+      if (p.bolt) { p.y = Math.min(self.floor - 22, p.y + p.vy * dt);
+        if (p.target.hp > 0 && Math.abs(p.x - (p.target.x + 14)) < 4) { p.target.hp = 0; p.life = 0;
+          self.burst(p.target.x + 6, self.floor - 24, ["#5fb3c4", "#245e72", "#717a5e", "#bdeff5"]); } }
       else { p.vy += 60 * dt; p.y += p.vy * dt; if (p.y > self.floor) { p.y = self.floor; p.vx *= .5; } }
     });
     this.fx = this.fx.filter(function (p) { return p.life > 0; });
@@ -342,25 +348,32 @@ SCENE_JS = """(function () {
     g.clearRect(0, 0, this.W, this.H); g.imageSmoothingEnabled = false;
     var flick = Math.floor(t * 7) % 2;
     this.torches.forEach(function (x, i) {
-      var gl = GLOW.small[(flick + i) % 2]; g.drawImage(gl, Math.round(x - gl.width / 2 + 4), Math.round(fl - 40 - gl.height / 2));
-      g.drawImage(S.torch.r[(Math.floor(t * 7) + i) % 3], Math.round(x), fl - 46);
+      var gl = GLOW.small[(flick + i) % 2]; g.drawImage(gl, Math.round(x - gl.width / 2 + 6), Math.round(fl - 44 - gl.height / 2));
+      g.drawImage(S.torch.r[(Math.floor(t * 7) + i) % 3], Math.round(x), fl - 50);
     });
-    var gb = GLOW.big[flick]; g.drawImage(gb, Math.round(this.fire - gb.width / 2 + 12), Math.round(fl - 8 - gb.height / 2));
-    g.drawImage(S.bonfire.r[Math.floor(t * 8) % 3], Math.round(this.fire), fl - 20);
+    // hanging chains and scattered skulls, fixed per corridor width
+    this.chains.forEach(function (c) {
+      var sway = Math.round(Math.sin(t * .8 + c.x) * .6);
+      for (var y = 0; y < c.len; y++) { g.fillStyle = y % 3 === 2 ? "#0b0c10" : (y % 3 ? "#3d424d" : "#5d636e");
+        g.fillRect(Math.round(c.x + (y > c.len / 2 ? sway : 0)), y, y % 3 === 1 ? 2 : 1, 1); }
+    });
+    this.skulls.forEach(function (k) { g.drawImage(k.flip ? S.skull.l[0] : S.skull.r[0], Math.round(k.x), fl - 7); });
+    var gb = GLOW.big[flick]; g.drawImage(gb, Math.round(this.fire - gb.width / 2 + 15), Math.round(fl - 10 - gb.height / 2));
+    g.drawImage(S.bonfire.r[Math.floor(t * 8) % S.bonfire.r.length], Math.round(this.fire), fl - 25);
     function actor(sprite, a, faceRightByDefault) {
       var right = a.dir > 0, set = (right === faceRightByDefault) ? sprite.r : sprite.l;
-      var f = a.moving === false ? Math.floor(t * 1.6) % 2 : Math.floor(a.walk * 4) % 2;
-      g.drawImage(set[f], Math.round(a.x), fl - 24 + (a.strike > .2 || a.cast > .3 ? -1 : 0));
+      var f = a.moving === false ? Math.floor(t * 1.6) % 2 : Math.floor(a.walk * 6) % set.length;
+      g.drawImage(set[f], Math.round(a.x), fl - set[f].height + 2 + (a.strike > .2 || a.cast > .3 ? -1 : 0));
     }
     actor(S.knight, this.knight, true);
-    if (this.knight.strike > 0) { g.fillStyle = "#f5ffe8";
-      var kx = Math.round(this.knight.x) + (this.knight.dir > 0 ? 22 : -4), ky = fl - 18;
+    if (this.knight.strike > 0) { g.fillStyle = "#d6dce2";
+      var kx = Math.round(this.knight.x) + (this.knight.dir > 0 ? 30 : 1), ky = fl - 22;
       for (var i = 0; i < 6; i++) g.fillRect(kx + (this.knight.dir > 0 ? i : -i), ky - 6 + i * 2 - (i > 2 ? (i - 2) * 2 : 0), 1, 2); }
     actor(S.sorcerer, this.sorc, true);
-    this.foes.forEach(function (f) { actor(S.undead, f, false); });
+    this.foes.forEach(function (f) { actor(S.undead, f, true); });
     this.fx.forEach(function (p) {
-      if (p.bolt) { g.fillStyle = "#f5ffe8"; g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); g.fillStyle = "#92e8c0";
-        g.fillRect(Math.round(p.x - 3 * Math.sign(p.vx)), Math.round(p.y), 2, 2); g.fillStyle = "#4fa4b8";
+      if (p.bolt) { g.fillStyle = "#f2fdff"; g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); g.fillStyle = "#5fb3c4";
+        g.fillRect(Math.round(p.x - 3 * Math.sign(p.vx)), Math.round(p.y), 2, 2); g.fillStyle = "#245e72";
         g.fillRect(Math.round(p.x - 6 * Math.sign(p.vx)), Math.round(p.y) + 1, 1, 1); }
       else { g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.col; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); g.globalAlpha = 1; }
     });

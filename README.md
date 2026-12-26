@@ -50,9 +50,9 @@ The browser version also uses:
   [Alegreya](https://github.com/huertatipografica/Alegreya) fonts
   (SIL Open Font License 1.1, `assets/OFL-*.txt`), embedded in the pages.
 
-The look (`theme.py`: a retro pixel dungeon) and the pixel art (`pixelart.py`: knight, sorcerer, undead, bonfire,
-torch, tome emblem) are original, drawn from scratch in colours from the [Rosy 42](https://lospec.com/palette-list/rosy-42)
-palette by PineappleOnPizza. No other game's characters or sprites are copied. It uses no
+The look (`theme.py`: a grim pixel dungeon) and the pixel art (`pixelart.py`: knight, occultist, ghoul, pyre,
+sconce, skull, chained tome emblem) are original. The figures are built from simple shapes, lit and dithered in code.
+No other game's characters or sprites are copied. It uses no
 Grinding Gear Games art, logos, icons or fonts: their terms reserve those, and fan tools mustn't look official.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.

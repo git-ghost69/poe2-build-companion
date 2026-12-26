@@ -27,9 +27,6 @@ PARTS = [
      "SIL Open Font License 1.1", ROOT / "assets/OFL-Silkscreen.txt", None),
     ("Alegreya", "The text font, built into the pages.", "https://github.com/huertatipografica/Alegreya",
      "SIL Open Font License 1.1", ROOT / "assets/OFL-Alegreya.txt", None),
-    ("Rosy 42 palette", "The colours the pixel art is drawn from. By PineappleOnPizza, shared on Lospec.",
-     "https://lospec.com/palette-list/rosy-42", "Shared on Lospec for pixel art; credited here", None,
-     "https://lospec.com/palette-list/rosy-42"),
     ("Pyodide", "Runs the companion's Python in your browser. Loaded from the jsDelivr CDN, not copied here.",
      "https://pyodide.org", "Mozilla Public License 2.0", None, "https://github.com/pyodide/pyodide/blob/main/LICENSE"),
 ]
